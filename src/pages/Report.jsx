@@ -306,56 +306,67 @@ const KV = ({ items }) => items.map(e => (
   <div className="rp-kv" key={e.k}><span>{e.k}</span><span className={e.cls || ''}>{e.v}</span></div>
 ))
 
-function TradePage({ t }) {
+function TradePage({ t, i, n, account, onGo }) {
+  const made = t.net > 0, lost = t.net < 0
+  const moneyLabel = made ? 'Money made' : lost ? 'Money lost' : 'Breakeven'
   return (
-    <article className="rp-card rp-page" style={{ padding: 0, overflow: 'hidden' }}>
-      <div className="rp-fl" style={{ gap: 12, alignItems: 'center', justifyContent: 'space-between', padding: '16px 22px', borderBottom: '0.5px solid var(--border-color)', background: 'var(--bg-hover)' }}>
-        <div className="rp-fl" style={{ gap: 12, alignItems: 'center' }}>
-          <span className="rp-mono rp-sub">#{t.num}</span>
-          <span style={{ fontSize: 20, fontWeight: 800 }}>{t.pair ? t.pair.toUpperCase() : '–'}</span>
-          <span className="rp-pill" style={{ background: 'var(--bg-surface-2)', color: 'var(--text-secondary)' }}>{t.dirLabel}</span>
-          <span className="rp-pill" style={t.badgeStyle}>{t.outcomeLabel}</span>
-        </div>
-        <span className="rp-sub">{t.dateLong} · {sessionLabel(t.session)}</span>
-      </div>
-      <div className="rp-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,340px),1fr))', gap: 0 }}>
-        <div className="rp-col" style={{ padding: 22, borderRight: '0.5px solid var(--border-color)', gap: 10, minWidth: 0 }}>
+    <div className="rp-sheetwrap" id={'rp-trade-' + i}>
+      <article className="rp-sheet rp-page">
+        <header className="rp-fl" style={{ gap: 12, alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottom: '0.5px solid var(--border-color)' }}>
+          <div className="rp-fl" style={{ gap: 10, alignItems: 'center' }}>
+            <span className="rp-mono rp-sub">#{t.num}</span>
+            <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-.02em' }}>{t.pair ? t.pair.toUpperCase() : '–'}</span>
+            <span className="rp-pill" style={{ background: 'var(--bg-surface-2)', color: 'var(--text-secondary)' }}>{t.dirLabel}</span>
+            <span className="rp-pill" style={t.badgeStyle}>{t.outcomeLabel}</span>
+          </div>
+          <span className="rp-sub" style={{ textAlign: 'right' }}>{t.dateLong}<br />{sessionLabel(t.session)}</span>
+        </header>
+
+        <section className="rp-fl" style={{ gap: 36, padding: '16px 0' }}>
+          <div className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">Result</span>
+            <span className={'rp-mono ' + t.cls} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.03em' }}>{t.rLabel}</span></div>
+          <div className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">{moneyLabel}</span>
+            <span className={'rp-mono ' + t.cls} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.03em' }}>{t.netLabel}</span></div>
+        </section>
+
+        <section className="rp-cols" style={{ gap: '0 24px' }}>
+          <div><span className="rp-lbl">Execution</span>
+            <KV items={[{ k: 'Entry', v: fmtPrice(t.entry) }, { k: 'Stop loss', v: fmtPrice(t.stop_loss) }, { k: 'Take profit', v: fmtPrice(t.take_profit) }, { k: 'Planned R:R', v: t.rrLabel }, { k: 'Risk', v: t.riskL }]} /></div>
+          <div><span className="rp-lbl">Money</span>
+            <KV items={[{ k: 'Gross P&L', v: money(t.gross, true) }, { k: 'Commission', v: money(t.comm, true) }, { k: 'Swap', v: money(t.swap, true) }, { k: 'Net P&L', v: t.netLabel }, { k: '% of account', v: t.pctL }]} /></div>
+          <div><span className="rp-lbl">Account</span>
+            <KV items={[{ k: 'Balance before', v: money(t.balBefore) }, { k: 'Balance after', v: money(t.balAfter) }, { k: 'Drawdown', v: t.ddL }, { k: 'Streak', v: t.streakL }, { k: "Day's P&L", v: money(t.dayNet, true) }]} /></div>
+        </section>
+
+        <section className="rp-col" style={{ gap: 6, marginTop: 16 }}>
+          <span className="rp-lbl">Description</span>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            {t.notes || <span className="rp-sub">No description for this trade.</span>}
+          </p>
+        </section>
+
+        <section className="rp-col" style={{ gap: 6, marginTop: 16, flex: 1, minHeight: 0 }}>
+          <span className="rp-lbl">Screenshot</span>
           {t.screenshot_url ? (
-            <a href={t.screenshot_url} target="_blank" rel="noreferrer" style={{ display: 'block', background: 'var(--bg-page)', border: '0.5px solid var(--border-color)', borderRadius: 10, overflow: 'hidden' }}>
-              <img src={t.screenshot_url} alt={'Chart screenshot, trade ' + t.num} style={{ width: '100%', display: 'block', maxHeight: 460, objectFit: 'contain' }} />
+            <a href={t.screenshot_url} target="_blank" rel="noreferrer" className="rp-shot">
+              <img src={t.screenshot_url} alt={'Chart screenshot, trade ' + t.num} loading="lazy" />
             </a>
           ) : (
-            <div style={{ aspectRatio: '16/10', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-page)', border: '0.5px dashed var(--border-color-2)', borderRadius: 10 }}>
-              <span className="rp-sub">No screenshot attached</span>
-            </div>
+            <div className="rp-shot" style={{ border: '0.5px dashed var(--border-color-2)' }}><span className="rp-sub">No screenshot attached</span></div>
           )}
-          <div className="rp-col" style={{ gap: 6, marginTop: 6 }}>
-            <span className="rp-lbl">Notes</span>
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>
-              {t.notes || <span className="rp-sub">No notes for this trade.</span>}
-            </p>
-          </div>
-        </div>
-        <div className="rp-col" style={{ padding: 22, gap: 18, minWidth: 0 }}>
-          <div className="rp-fl" style={{ gap: 28 }}>
-            <div className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">Result</span><span className={'rp-mono ' + t.cls} style={{ fontSize: 'clamp(28px,6vw,40px)', fontWeight: 600, letterSpacing: '-.03em' }}>{t.rLabel}</span></div>
-            <div className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">Net P&amp;L</span><span className={'rp-mono ' + t.cls} style={{ fontSize: 'clamp(28px,6vw,40px)', fontWeight: 600, letterSpacing: '-.03em' }}>{t.netLabel}</span></div>
-          </div>
-          <div className="rp-cols">
-            <div><span className="rp-lbl">Execution</span>
-              <KV items={[{ k: 'Entry', v: fmtPrice(t.entry) }, { k: 'Stop loss', v: fmtPrice(t.stop_loss) }, { k: 'Take profit', v: fmtPrice(t.take_profit) }, { k: 'Planned R:R', v: t.rrLabel }, { k: 'Risk', v: t.riskL }]} /></div>
-            <div><span className="rp-lbl">Money</span>
-              <KV items={[{ k: 'Gross P&L', v: money(t.gross, true) }, { k: 'Commission', v: money(t.comm, true) }, { k: 'Swap', v: money(t.swap, true) }, { k: 'Net P&L', v: t.netLabel }, { k: '% of account', v: t.pctL }]} /></div>
-          </div>
-          <div><span className="rp-lbl">Account at this trade</span>
-            <div className="rp-cols">
-              <div><KV items={[{ k: 'Balance before', v: money(t.balBefore) }, { k: 'Balance after', v: money(t.balAfter) }, { k: 'Running total', v: rFmt(t.cumR) }]} /></div>
-              <div><KV items={[{ k: 'Drawdown from peak', v: t.ddL }, { k: 'Streak', v: t.streakL }, { k: "Day's P&L", v: money(t.dayNet, true) }]} /></div>
-            </div>
-          </div>
-        </div>
+        </section>
+
+        <footer className="rp-fl rp-sub" style={{ justifyContent: 'space-between', paddingTop: 12, marginTop: 12, borderTop: '0.5px solid var(--border-color)', fontSize: 11 }}>
+          <span>{account.name} · PropJournal</span><span>Trade {i + 1} of {n}</span>
+        </footer>
+      </article>
+
+      <div className="rp-fl rp-noprint" style={{ gap: 8, alignItems: 'center', justifyContent: 'space-between', width: '100%', maxWidth: 794 }}>
+        <button className="rp-btn" disabled={i <= 0} onClick={() => onGo(i - 1)}>← Previous</button>
+        <span className="rp-mono rp-sub" style={{ fontSize: 13 }}>Trade {i + 1} / {n}</span>
+        <button className="rp-btn" disabled={i >= n - 1} onClick={() => onGo(i + 1)}>Next →</button>
       </div>
-    </article>
+    </div>
   )
 }
 
@@ -490,8 +501,7 @@ export default function Report() {
   const [accId, setAccId] = useState(null)
   const [period, setPeriod] = useState('all')
   const [tab, setTab] = useState('overview')
-  const [mode, setMode] = useState('single')
-  const [idx, setIdx] = useState(0)
+  const [jump, setJump] = useState(null)
   const [printing, setPrinting] = useState(false)
 
   useEffect(() => {
@@ -543,7 +553,6 @@ export default function Report() {
     [account, trades, period]
   )
   const n = D ? D.T.length : 0
-  const cur = Math.min(idx, Math.max(0, n - 1))
 
   // Print = overview + every trade page, one per sheet
   useEffect(() => {
@@ -554,10 +563,19 @@ export default function Report() {
     return () => { clearTimeout(id); window.removeEventListener('afterprint', done) }
   }, [printing])
 
-  const openTrade = (i) => { setTab('trades'); setMode('single'); setIdx(i); window.scrollTo(0, 0) }
+  // Scroll to a trade's sheet; if we're on another tab, switch first and scroll after it renders
+  const goTo = (i, smooth = true) => {
+    const el = document.getElementById('rp-trade-' + i)
+    if (el) el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+  }
+  const openTrade = (i) => { setTab('trades'); setJump(i) }
+  useEffect(() => {
+    if (jump == null || tab !== 'trades') return
+    const id = setTimeout(() => { goTo(jump, false); setJump(null) }, 0)
+    return () => clearTimeout(id)
+  }, [jump, tab])
   const showOverview = printing || tab === 'overview'
   const showTrades = printing || tab === 'trades'
-  const single = mode === 'single' && !printing
 
   return (
     <>
@@ -586,11 +604,11 @@ export default function Report() {
                 </div>
                 <div className="rp-fl rp-noprint" style={{ gap: 10, alignItems: 'flex-end' }}>
                   <label className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">Account</span>
-                    <select className="rp-sel" value={accId || ''} onChange={e => { setAccId(e.target.value); setIdx(0) }}>
+                    <select className="rp-sel" value={accId || ''} onChange={e => setAccId(e.target.value)}>
                       {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                     </select></label>
                   <label className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">Period</span>
-                    <select className="rp-sel" value={period} onChange={e => { setPeriod(e.target.value); setIdx(0) }}>
+                    <select className="rp-sel" value={period} onChange={e => setPeriod(e.target.value)}>
                       {PERIODS.map(p => <option key={p.v} value={p.v}>{p.l}</option>)}
                     </select></label>
                   <button className="rp-btn" disabled={!n} onClick={() => setPrinting(true)}>Print / Save PDF</button>
@@ -618,34 +636,13 @@ export default function Report() {
                 <>
                   {showOverview && <Overview account={account} D={D} onOpen={openTrade} />}
                   {showTrades && (
-                    <div className="rp-col" style={{ gap: 16 }}>
-                      <div className="rp-fl rp-noprint" style={{ gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
-                        <div className="rp-fl" style={{ gap: 8 }}>
-                          <button className={'rp-btn ' + (single ? 'on' : '')} onClick={() => setMode('single')}>One per page</button>
-                          <button className={'rp-btn ' + (!single ? 'on' : '')} onClick={() => setMode('scroll')}>Scroll all</button>
-                        </div>
-                        {single && (
-                          <div className="rp-fl" style={{ gap: 8, alignItems: 'center' }}>
-                            <button className="rp-btn" disabled={cur <= 0} onClick={() => setIdx(cur - 1)}>← Previous</button>
-                            <span className="rp-mono" style={{ fontSize: 14, minWidth: 110, textAlign: 'center' }}>Trade {cur + 1} / {n}</span>
-                            <button className="rp-btn" disabled={cur >= n - 1} onClick={() => setIdx(cur + 1)}>Next →</button>
-                          </div>
-                        )}
+                    <div className="rp-col" style={{ gap: 20, alignItems: 'center' }}>
+                      <div className="rp-fl rp-noprint" style={{ flexWrap: 'nowrap', gap: 6, overflowX: 'auto', paddingBottom: 4, width: '100%' }}>
+                        {D.T.map((t, i) => (
+                          <button key={t.id || i} className={'rp-chip ' + (t.outcome === 'win' ? 'win' : t.outcome === 'loss' ? 'loss' : '')} onClick={() => goTo(i)} aria-label={'Go to trade ' + t.num}>{t.num}</button>
+                        ))}
                       </div>
-                      {single && (
-                        <div className="rp-fl rp-noprint" style={{ flexWrap: 'nowrap', gap: 6, overflowX: 'auto', paddingBottom: 4 }}>
-                          {D.T.map((t, i) => (
-                            <button key={t.id || i} className={'rp-chip ' + (t.outcome === 'win' ? 'win' : t.outcome === 'loss' ? 'loss' : '') + (i === cur ? ' cur' : '')} onClick={() => setIdx(i)} aria-label={'Trade ' + t.num}>{t.num}</button>
-                          ))}
-                        </div>
-                      )}
-                      {(single ? [D.T[cur]] : D.T).map(t => <TradePage t={t} key={t.id || t.num} />)}
-                      {single && (
-                        <div className="rp-fl rp-noprint" style={{ gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-                          <button className="rp-btn" disabled={cur <= 0} onClick={() => { setIdx(cur - 1); window.scrollTo(0, 0) }}>← Previous</button>
-                          <button className="rp-btn" disabled={cur >= n - 1} onClick={() => { setIdx(cur + 1); window.scrollTo(0, 0) }}>Next →</button>
-                        </div>
-                      )}
+                      {D.T.map((t, i) => <TradePage t={t} i={i} n={n} account={account} onGo={goTo} key={t.id || t.num} />)}
                     </div>
                   )}
                 </>
@@ -684,7 +681,11 @@ const REPORT_CSS = `
 .rp-chip{font-family:var(--font-mono);font-size:11px;font-weight:600;min-width:36px;height:36px;border-radius:8px;border:0.5px solid var(--border-color-2);background:var(--bg-surface);color:var(--text-secondary);cursor:pointer;flex:0 0 auto}
 .rp-chip.win{background:var(--green-bg);color:var(--brand);border-color:var(--green-bg-2)}
 .rp-chip.loss{background:var(--red-bg);color:var(--red);border-color:var(--red-bg-2)}
-.rp-chip.cur{outline:2px solid var(--text-primary);outline-offset:1px}
+.rp-sheetwrap{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;scroll-margin-top:16px}
+.rp-sheet{display:flex;flex-direction:column;width:100%;max-width:794px;aspect-ratio:210/297;background:var(--bg-surface);border:0.5px solid var(--border-color);border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:clamp(16px,5vw,44px)}
+.rp-sheet .rp-cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.rp-shot{flex:1;min-height:180px;display:flex;align-items:center;justify-content:center;background:var(--bg-page);border:0.5px solid var(--border-color);border-radius:8px;overflow:hidden}
+.rp-shot img{max-width:100%;max-height:100%;object-fit:contain;display:block}
 .rp-tab{font:inherit;font-size:14px;font-weight:600;background:transparent;border:0;border-bottom:2px solid transparent;color:var(--text-muted);padding:0 4px;min-height:44px;cursor:pointer}
 .rp-tab.on{color:var(--text-primary);border-bottom-color:var(--brand)}
 .rp-bar{height:8px;background:var(--bg-surface-2);border-radius:99px;overflow:hidden}
@@ -698,7 +699,9 @@ const REPORT_CSS = `
   body,html{background:#fff!important}
   .rp-noprint{display:none!important}
   .rp-main{margin-left:0!important;padding:0!important}
-  .rp-page{break-before:page;break-inside:avoid}
+  @page{size:A4;margin:10mm}
+  .rp-sheetwrap{display:block;break-before:page;break-inside:avoid}
+  .rp-sheet{max-width:none;width:100%;height:274mm;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;padding:0;overflow:hidden}
   .rp-card{break-inside:avoid}
 }
 @media (max-width:520px){
