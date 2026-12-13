@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import Sidebar from '../components/Sidebar'
+import AccountSwitcher from '../components/AccountSwitcher'
 import { supabase } from '../supabaseClient'
 import { useSidebar } from '../SidebarContext'
 import { calcDrawdown, computeAccountStatus } from '../lib/accountMetrics'
@@ -329,7 +330,7 @@ function TradePage({ t, i, n, account, onGo }) {
             <span className={'rp-mono ' + t.cls} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.03em' }}>{t.netLabel}</span></div>
         </section>
 
-        <section className="rp-cols" style={{ gap: '0 24px' }}>
+        <section className="rp-cols" style={{ gap: '14px 24px' }}>
           <div><span className="rp-lbl">Execution</span>
             <KV items={[{ k: 'Entry', v: fmtPrice(t.entry) }, { k: 'Stop loss', v: fmtPrice(t.stop_loss) }, { k: 'Take profit', v: fmtPrice(t.take_profit) }, { k: 'Planned R:R', v: t.rrLabel }, { k: 'Risk', v: t.riskL }]} /></div>
           <div><span className="rp-lbl">Money</span>
@@ -361,7 +362,7 @@ function TradePage({ t, i, n, account, onGo }) {
         </footer>
       </article>
 
-      <div className="rp-fl rp-noprint" style={{ gap: 8, alignItems: 'center', justifyContent: 'space-between', width: '100%', maxWidth: 794 }}>
+      <div className="rp-fl rp-noprint rp-nav" style={{ gap: 8, alignItems: 'center', justifyContent: 'space-between', width: '100%', maxWidth: 794, flexWrap: 'nowrap' }}>
         <button className="rp-btn" disabled={i <= 0} onClick={() => onGo(i - 1)}>← Previous</button>
         <span className="rp-mono rp-sub" style={{ fontSize: 13 }}>Trade {t.num} / {n}</span>
         <button className="rp-btn" disabled={i >= n - 1} onClick={() => onGo(i + 1)}>Next →</button>
@@ -375,7 +376,7 @@ function Overview({ account, D, onOpen }) {
   const unit = D.useR ? 'R' : '$'
   return (
     <div className="rp-col" style={{ gap: 20 }}>
-      <div className="rp-card rp-fl" style={{ gap: 28, alignItems: 'center', padding: '16px 20px' }}>
+      <div className="rp-card rp-fl rp-strip" style={{ gap: 28, alignItems: 'center', padding: '16px 20px' }}>
         {[
           ['Status', <span style={{ fontWeight: 700, color: D.status.color }}>{account.type === 'personal' ? 'Personal' : D.status.label}</span>],
           ['Starting balance', <span className="rp-mono">{money(parseFloat(account.account_size) || 0)}</span>],
@@ -387,11 +388,11 @@ function Overview({ account, D, onOpen }) {
         ))}
       </div>
 
-      <div className="rp-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))' }}>
+      <div className="rp-grid rp-kpis" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))' }}>
         {D.kpis.map(k => (
           <div className="rp-card rp-col" style={{ gap: 8, padding: '16px 18px' }} key={k.label}>
             <span className="rp-lbl">{k.label}</span>
-            <span className={'rp-mono ' + k.cls} style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{k.value}</span>
+            <span className={'rp-mono rp-kpi-v ' + k.cls} style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{k.value}</span>
             <span className="rp-sub">{k.hint}</span>
           </div>
         ))}
@@ -402,7 +403,7 @@ function Overview({ account, D, onOpen }) {
           <h2 className="rp-h2">Equity curve ({D.useR ? 'cumulative R' : 'cumulative net $'})</h2>
           <span className="rp-sub">Peak {s.peak} · Max drawdown {s.maxDDLabel}{D.useR ? ' (' + s.maxDD + ')' : ''}</span>
         </div>
-        <svg viewBox="0 0 1000 220" preserveAspectRatio="none" style={{ width: '100%', height: 220, display: 'block' }} role="img" aria-label={'Equity curve in ' + unit}>
+        <svg viewBox="0 0 1000 220" preserveAspectRatio="none" className="rp-eq" style={{ width: '100%', height: 220, display: 'block' }} role="img" aria-label={'Equity curve in ' + unit}>
           <line x1="0" y1={D.chart.zeroY} x2="1000" y2={D.chart.zeroY} stroke="var(--border-color-2)" strokeDasharray="4 4" />
           <path d={D.chart.area} fill="rgba(var(--brand-rgb),.12)" />
           <path d={D.chart.line} fill="none" stroke="var(--brand)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
@@ -425,7 +426,7 @@ function Overview({ account, D, onOpen }) {
                 <div className="rp-fl" style={{ justifyContent: 'space-between', fontSize: 13, flexWrap: 'nowrap', gap: 8 }}>
                   <span style={{ color: 'var(--text-secondary)' }}>{r.label}</span><span className="rp-mono">{r.text}</span>
                 </div>
-                <div className="rp-bar"><div style={{ width: r.pct, background: r.color }} /></div>
+                <div className="rp-bar"><div style={{ width: r.pct, backgroundColor: r.color }} /></div>
               </div>
             ))}
           </div>
@@ -437,7 +438,7 @@ function Overview({ account, D, onOpen }) {
               {D.dist.map(b => (
                 <div className="rp-col" style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 6, height: '100%' }} key={b.label}>
                   <span className="rp-mono" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{b.n}</span>
-                  <div style={{ width: '100%', maxWidth: 64, borderRadius: '6px 6px 0 0', height: b.h, background: b.c }} />
+                  <div style={{ width: '100%', maxWidth: 64, borderRadius: '6px 6px 0 0', height: b.h, backgroundColor: b.c }} />
                   <span className="rp-mono rp-sub">{b.label}</span>
                 </div>
               ))}
@@ -458,7 +459,7 @@ function Overview({ account, D, onOpen }) {
                 <span className="rp-mono">{r.wr}</span>
                 <span className={'rp-mono ' + (r.hasR ? r.cls : '')}>{r.r}</span>
                 <span className={'rp-mono ' + r.cls}>{r.pnl}</span>
-                <div className="rp-bar"><div style={{ width: r.bar, background: r.barC }} /></div>
+                <div className="rp-bar"><div style={{ width: r.bar, backgroundColor: r.barC }} /></div>
               </div>
             ))}
           </div>
@@ -475,7 +476,7 @@ function Overview({ account, D, onOpen }) {
         <div className="rp-fl" style={{ justifyContent: 'space-between', alignItems: 'baseline', padding: '0 12px 10px' }}>
           <h2 className="rp-h2">All trades</h2><span className="rp-sub">Select a trade to open its page</span>
         </div>
-        <div style={{ overflowX: 'auto' }}><div style={{ minWidth: 600, maxHeight: 440, overflowY: 'auto' }}>
+        <div style={{ overflowX: 'auto' }}><div className="rp-tlist" style={{ minWidth: 600, maxHeight: 440, overflowY: 'auto' }}>
           <div className="rp-trow rp-hd"><span>#</span><span>Date</span><span>Pair</span><span>Dir</span><span>Planned</span><span>Result</span><span>Net $</span></div>
           {D.T.map((t, i) => ({ t, i })).reverse().map(({ t, i }) => (
             <button className="rp-trow" type="button" key={t.id || i} onClick={() => onOpen(i)}>
@@ -536,7 +537,10 @@ export default function Report() {
         }
         setAccounts(accs || [])
         setTrades(tr)
-        if (accs && accs.length) setAccId(accs[0].id)
+        if (accs && accs.length) {
+          const stored = localStorage.getItem('activeAccountId')
+          setAccId((accs.find(a => a.id === stored) || accs[0]).id)
+        }
       } catch (e) {
         console.error('Report fetch error:', e)
         setError('Could not load your report. Please refresh and try again.')
@@ -546,6 +550,13 @@ export default function Report() {
     }
     load()
   }, [])
+
+  // Same shared "active account" the Dashboard uses
+  const pickAccount = (acc) => {
+    if (!acc?.id) return
+    setAccId(acc.id)
+    try { localStorage.setItem('activeAccountId', acc.id) } catch (e) { /* ignore */ }
+  }
 
   const account = useMemo(() => accounts.find(a => a.id === accId) || null, [accounts, accId])
   const D = useMemo(
@@ -582,8 +593,14 @@ export default function Report() {
     <>
       <style>{REPORT_CSS}</style>
       <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-page)' }}>
-        <div className="rp-noprint"><Sidebar /></div>
-        <main className="rp-main" style={{ flex: 1, minWidth: 0, marginLeft: isMobile ? 0 : (collapsed ? 60 : 220), padding: isMobile ? '64px 16px 80px' : '40px', transition: 'margin-left 0.2s' }}>
+        <div className="rp-noprint">
+          <Sidebar
+            mobileTopBarRight={isMobile ? (
+              <AccountSwitcher mobile compact showBalance={false} showSelectedNameOnMobile onSwitch={pickAccount} defaultAccountId={localStorage.getItem('activeAccountId')} />
+            ) : null}
+          />
+        </div>
+        <main className="rp-main" style={{ flex: 1, minWidth: 0, marginLeft: isMobile ? 0 : (collapsed ? 60 : 220), padding: isMobile ? '52px 0 calc(60px + env(safe-area-inset-bottom))' : '40px', transition: 'margin-left 0.2s' }}>
           {loading ? (
             <div className="rp-card"><span className="rp-sub">Loading report…</span></div>
           ) : error ? (
@@ -593,7 +610,28 @@ export default function Report() {
               <div className="rp-sub">No accounts yet — add one from Challenges and log some trades to see your report here.</div>
             </div>
           ) : (
-            <div className="rp-root rp-col" style={{ gap: 20, maxWidth: 1280, margin: '0 auto' }}>
+            <div className={'rp-root rp-col' + (isMobile ? ' rp-m' : '')} style={{ gap: isMobile ? 10 : 20, maxWidth: 1280, margin: '0 auto', padding: isMobile ? '14px 14px 16px' : 0 }}>
+              {isMobile ? (
+                <>
+                  <div style={{ paddingBottom: 12, borderBottom: '0.5px solid var(--bg-surface)' }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-faint)', marginBottom: 3 }}>
+                      Report · {account.name}
+                    </div>
+                    <div className={D.kpis[0].cls} style={{ fontSize: 36, fontWeight: 500, lineHeight: 1, marginBottom: 5 }}>
+                      {D.s.n ? D.kpis[0].value : '$0'}
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                      {D.s.n} trades · {D.s.days} days{D.s.n ? ' · ' + D.s.firstDate + ' – ' + D.s.lastDate : ''}
+                    </div>
+                  </div>
+                  <div className="rp-fl rp-noprint" style={{ gap: 8, flexWrap: 'nowrap' }}>
+                    <select className="rp-sel" style={{ flex: 1, minWidth: 0, maxWidth: 'none' }} aria-label="Period" value={period} onChange={e => setPeriod(e.target.value)}>
+                      {PERIODS.map(p => <option key={p.v} value={p.v}>{p.l}</option>)}
+                    </select>
+                    <button className="rp-btn" disabled={!n} onClick={() => setPrinting(true)}>Print / PDF</button>
+                  </div>
+                </>
+              ) : (
               <div className="rp-fl" style={{ gap: 16, alignItems: 'flex-end', justifyContent: 'space-between' }}>
                 <div className="rp-col" style={{ gap: 6, minWidth: 0 }}>
                   <span className="rp-lbl" style={{ color: 'var(--brand)' }}>Report</span>
@@ -605,7 +643,7 @@ export default function Report() {
                 </div>
                 <div className="rp-fl rp-noprint" style={{ gap: 10, alignItems: 'flex-end' }}>
                   <label className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">Account</span>
-                    <select className="rp-sel" value={accId || ''} onChange={e => setAccId(e.target.value)}>
+                    <select className="rp-sel" value={accId || ''} onChange={e => pickAccount({ id: e.target.value })}>
                       {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                     </select></label>
                   <label className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">Period</span>
@@ -615,8 +653,9 @@ export default function Report() {
                   <button className="rp-btn" disabled={!n} onClick={() => setPrinting(true)}>Print / Save PDF</button>
                 </div>
               </div>
+              )}
 
-              <div className="rp-fl rp-noprint" style={{ gap: 24, borderBottom: '0.5px solid var(--border-color)', flexWrap: 'nowrap' }}>
+              <div className="rp-fl rp-noprint rp-tabs" style={{ gap: 24, borderBottom: '0.5px solid var(--border-color)', flexWrap: 'nowrap' }}>
                 <button className={'rp-tab ' + (tab === 'overview' ? 'on' : '')} onClick={() => setTab('overview')}>Overview</button>
                 <button className={'rp-tab ' + (tab === 'trades' ? 'on' : '')} onClick={() => setTab('trades')}>Trades ({n})</button>
               </div>
@@ -686,7 +725,7 @@ const REPORT_CSS = `
 .rp-grid{display:grid;gap:12px}
 .rp-col{display:flex;flex-direction:column}
 .rp-fl{display:flex;flex-wrap:wrap}
-.rp-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));column-gap:24px}
+.rp-cols{row-gap:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));column-gap:24px}
 @media print{
   :root,[data-theme]{--bg-page:#fff;--bg-surface:#fff;--bg-surface-2:#f1f1f3;--bg-hover:#f7f7f8;--border-color:#d0d0d4;--border-color-2:#c0c0c4;--text-primary:#0a0a0a;--text-secondary:#1c1c1e;--text-soft:#3a3a3c;--text-muted:#545458;--text-faint:#6e6e73;--brand:#0e7a50;--red:#c03535;--green-bg:#e7f6ee;--green-bg-2:#d7f0e3;--red-bg:#fdecec;--red-bg-2:#fbdada}
   body,html{background:#fff!important}
@@ -697,6 +736,25 @@ const REPORT_CSS = `
   .rp-sheet{max-width:none;width:100%;height:274mm;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;padding:0;overflow:hidden}
   .rp-card{break-inside:avoid}
 }
+/* Mobile: same look as the Dashboard — tight 14px gutters, 10px cards, 0.5px borders */
+.rp-m .rp-card{border-radius:10px;padding:14px}
+.rp-m .rp-grid{gap:8px}
+.rp-m .rp-strip{display:grid!important;grid-template-columns:1fr 1fr;gap:14px 12px!important;padding:14px!important}
+.rp-m .rp-kpis{grid-template-columns:repeat(2,1fr)!important}
+.rp-m .rp-kpis .rp-card{padding:12px!important;gap:6px!important}
+.rp-m .rp-kpi-v{font-size:18px!important}
+.rp-m .rp-eq{height:150px!important}
+.rp-m .rp-row{grid-template-columns:minmax(64px,1.3fr) .5fr .6fr .8fr 1fr;gap:6px;font-size:12px}
+.rp-m .rp-row>:nth-child(6){display:none}
+.rp-m .rp-tlist{min-width:0!important}
+.rp-m .rp-trow{grid-template-columns:28px 52px minmax(56px,1fr) 54px 72px;gap:6px;padding:0 8px;font-size:12px}
+.rp-m .rp-trow>:nth-child(4),.rp-m .rp-trow>:nth-child(5){display:none}
+.rp-m .rp-tabs{gap:0!important}
+.rp-m .rp-tab{flex:1}
+.rp-m .rp-sheetwrap{gap:8px}
+.rp-m .rp-sheet{border-radius:10px;box-shadow:none}
+.rp-m .rp-nav .rp-btn{flex:1;min-width:0;padding:0 8px}
+.rp-m .rp-nav>span{flex:none}
 @media (max-width:520px){
   .rp-trow{grid-template-columns:36px 70px minmax(70px,1fr) 56px 70px 60px 80px}
 }
