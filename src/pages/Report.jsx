@@ -99,6 +99,7 @@ function prepareTrades(account, rawTrades) {
 function computeReport(account, rawTrades, period) {
   const size = parseFloat(account.account_size) || 0
   const life = prepareTrades(account, rawTrades)
+  const skipped = rawTrades.filter(t => t.pnl == null && inPeriod(String(t.date).slice(0, 10), period)).length
   const T = life.trades.filter(t => inPeriod(t.day, period))
   T.forEach((t, i) => { t.num = i + 1 })
   const n = T.length
@@ -289,7 +290,7 @@ function computeReport(account, rawTrades, period) {
   })
 
   return {
-    T, kpis, breakdowns, dist, extremes, behaviour, costs, rules, status: statusMeta, useR,
+    T, skipped, kpis, breakdowns, dist, extremes, behaviour, costs, rules, status: statusMeta, useR,
     chart: { line, area, dd, zeroY: Y(0).toFixed(1) },
     s: {
       n, days: days.length, lifeDays: Object.keys(life.dayMap).length, balance: money(life.balance),
@@ -510,11 +511,18 @@ export default function Report() {
           .from('accounts').select('*').eq('user_id', user.id).eq('is_archived', false)
         if (accErr) throw accErr
         const ids = (accs || []).map(a => a.id)
+        // Supabase returns at most 1000 rows per request, so page through them
         let tr = []
         if (ids.length) {
-          const { data, error: trErr } = await supabase.from('trades').select('*').in('account_id', ids)
-          if (trErr) throw trErr
-          tr = data || []
+          const PAGE = 1000
+          for (let from = 0; ; from += PAGE) {
+            const { data, error: trErr } = await supabase
+              .from('trades').select('*').in('account_id', ids)
+              .order('id', { ascending: true }).range(from, from + PAGE - 1)
+            if (trErr) throw trErr
+            tr = tr.concat(data || [])
+            if (!data || data.length < PAGE) break
+          }
         }
         setAccounts(accs || [])
         setTrades(tr)
@@ -594,9 +602,17 @@ export default function Report() {
                 <button className={'rp-tab ' + (tab === 'trades' ? 'on' : '')} onClick={() => setTab('trades')}>Trades ({n})</button>
               </div>
 
+              {D.skipped > 0 && (
+                <div className="rp-card rp-noprint" style={{ padding: '12px 16px', borderColor: 'var(--warning)' }}>
+                  <span className="rp-sub" style={{ color: 'var(--text-secondary)' }}>
+                    {D.skipped} trade{D.skipped === 1 ? '' : 's'} on this account {D.skipped === 1 ? 'has' : 'have'} no result saved (no outcome or R:R), so {D.skipped === 1 ? 'it is' : 'they are'} left out of the report. Edit {D.skipped === 1 ? 'it' : 'them'} in the Trade Log to include {D.skipped === 1 ? 'it' : 'them'}.
+                  </span>
+                </div>
+              )}
+
               {n === 0 ? (
                 <div className="rp-card" style={{ textAlign: 'center', padding: '48px 20px' }}>
-                  <div className="rp-sub">No trades in this period for this account.</div>
+                  <div className="rp-sub">{D.skipped > 0 ? 'No trades with a saved result in this period.' : 'No trades in this period for this account.'}</div>
                 </div>
               ) : (
                 <>
