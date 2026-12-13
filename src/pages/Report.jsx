@@ -357,13 +357,13 @@ function TradePage({ t, i, n, account, onGo }) {
         </section>
 
         <footer className="rp-fl rp-sub" style={{ justifyContent: 'space-between', paddingTop: 12, marginTop: 12, borderTop: '0.5px solid var(--border-color)', fontSize: 11 }}>
-          <span>{account.name} · PropJournal</span><span>Trade {i + 1} of {n}</span>
+          <span>{account.name} · PropJournal</span><span>Trade {t.num} of {n}</span>
         </footer>
       </article>
 
       <div className="rp-fl rp-noprint" style={{ gap: 8, alignItems: 'center', justifyContent: 'space-between', width: '100%', maxWidth: 794 }}>
         <button className="rp-btn" disabled={i <= 0} onClick={() => onGo(i - 1)}>← Previous</button>
-        <span className="rp-mono rp-sub" style={{ fontSize: 13 }}>Trade {i + 1} / {n}</span>
+        <span className="rp-mono rp-sub" style={{ fontSize: 13 }}>Trade {t.num} / {n}</span>
         <button className="rp-btn" disabled={i >= n - 1} onClick={() => onGo(i + 1)}>Next →</button>
       </div>
     </div>
@@ -477,7 +477,7 @@ function Overview({ account, D, onOpen }) {
         </div>
         <div style={{ overflowX: 'auto' }}><div style={{ minWidth: 600, maxHeight: 440, overflowY: 'auto' }}>
           <div className="rp-trow rp-hd"><span>#</span><span>Date</span><span>Pair</span><span>Dir</span><span>Planned</span><span>Result</span><span>Net $</span></div>
-          {D.T.map((t, i) => (
+          {D.T.map((t, i) => ({ t, i })).reverse().map(({ t, i }) => (
             <button className="rp-trow" type="button" key={t.id || i} onClick={() => onOpen(i)}>
               <span className="rp-mono rp-sub">{t.num}</span><span className="rp-mono">{t.dateShort}</span>
               <span style={{ fontWeight: 600 }}>{t.pair ? t.pair.toUpperCase() : '–'}</span><span>{t.dirLabel}</span>
@@ -553,6 +553,7 @@ export default function Report() {
     [account, trades, period]
   )
   const n = D ? D.T.length : 0
+  const newestFirst = useMemo(() => (D ? [...D.T].reverse() : []), [D])
 
   // Print = overview + every trade page, one per sheet
   useEffect(() => {
@@ -568,7 +569,7 @@ export default function Report() {
     const el = document.getElementById('rp-trade-' + i)
     if (el) el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
   }
-  const openTrade = (i) => { setTab('trades'); setJump(i) }
+  const openTrade = (i) => { setTab('trades'); setJump(n - 1 - i) } // i = chronological index; sheets run newest first
   useEffect(() => {
     if (jump == null || tab !== 'trades') return
     const id = setTimeout(() => { goTo(jump, false); setJump(null) }, 0)
@@ -620,14 +621,6 @@ export default function Report() {
                 <button className={'rp-tab ' + (tab === 'trades' ? 'on' : '')} onClick={() => setTab('trades')}>Trades ({n})</button>
               </div>
 
-              {D.skipped > 0 && (
-                <div className="rp-card rp-noprint" style={{ padding: '12px 16px', borderColor: 'var(--warning)' }}>
-                  <span className="rp-sub" style={{ color: 'var(--text-secondary)' }}>
-                    {D.skipped} trade{D.skipped === 1 ? '' : 's'} on this account {D.skipped === 1 ? 'has' : 'have'} no result saved (no outcome or R:R), so {D.skipped === 1 ? 'it is' : 'they are'} left out of the report. Edit {D.skipped === 1 ? 'it' : 'them'} in the Trade Log to include {D.skipped === 1 ? 'it' : 'them'}.
-                  </span>
-                </div>
-              )}
-
               {n === 0 ? (
                 <div className="rp-card" style={{ textAlign: 'center', padding: '48px 20px' }}>
                   <div className="rp-sub">{D.skipped > 0 ? 'No trades with a saved result in this period.' : 'No trades in this period for this account.'}</div>
@@ -638,11 +631,11 @@ export default function Report() {
                   {showTrades && (
                     <div className="rp-col" style={{ gap: 20, alignItems: 'center' }}>
                       <div className="rp-fl rp-noprint" style={{ flexWrap: 'nowrap', gap: 6, overflowX: 'auto', paddingBottom: 4, width: '100%' }}>
-                        {D.T.map((t, i) => (
+                        {newestFirst.map((t, i) => (
                           <button key={t.id || i} className={'rp-chip ' + (t.outcome === 'win' ? 'win' : t.outcome === 'loss' ? 'loss' : '')} onClick={() => goTo(i)} aria-label={'Go to trade ' + t.num}>{t.num}</button>
                         ))}
                       </div>
-                      {D.T.map((t, i) => <TradePage t={t} i={i} n={n} account={account} onGo={goTo} key={t.id || t.num} />)}
+                      {newestFirst.map((t, i) => <TradePage t={t} i={i} n={n} account={account} onGo={goTo} key={t.id || t.num} />)}
                     </div>
                   )}
                 </>
