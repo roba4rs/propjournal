@@ -1,5 +1,5 @@
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Flame, TrendingUp, Settings, Logs, Plus, Bell, ShieldCheck, CalendarClock, Sun, Moon } from 'lucide-react'
+import { LayoutDashboard, Flame, Settings, Logs, Plus, Bell, ShieldCheck, CalendarClock, Sun, Moon, FileText } from 'lucide-react'
 
 import { supabase } from '../supabaseClient'
 import { useEffect, useState, useRef } from 'react'
@@ -13,7 +13,7 @@ const navItems = [
   { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Challenges', path: '/challenges', icon: Flame },
   { label: 'Trade Log', path: '/trades', icon: Logs },
-  { label: 'Analytics', path: '/analytics', icon: TrendingUp },
+  { label: 'Report', path: '/report', icon: FileText },
   { label: 'Settings', path: '/settings', icon: Settings },
 ]
 
@@ -22,7 +22,7 @@ const tabItems = [
   { label: 'Home', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Challenges', path: '/challenges', icon: Flame },
   null, // placeholder for center + button
-  { label: 'Analytics', path: '/analytics', icon: TrendingUp },
+  { label: 'Report', path: '/report', icon: FileText },
   { label: 'Alerts', path: '/notifications', icon: Bell },
 ]
 

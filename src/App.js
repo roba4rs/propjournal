@@ -5,7 +5,7 @@ import Signup from './pages/Signup'
 import Dashboard from './pages/Dashboard'
 import ChallengeTracker from './pages/ChallengeTracker'
 import TradeLog from './pages/TradeLog'
-import Analytics from './pages/Analytics'
+import Report from './pages/Report'
 import Settings from './pages/Settings'
 import Pricing from './pages/Pricing'
 import AuthCallback from './pages/AuthCallback'
@@ -71,7 +71,8 @@ function App() {
               <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/challenges" element={<ProtectedRoute><ChallengeTracker /></ProtectedRoute>} />
               <Route path="/trades" element={<ProtectedRoute><TradeLog /></ProtectedRoute>} />
-              <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+              <Route path="/report" element={<ProtectedRoute><Report /></ProtectedRoute>} />
+              <Route path="/analytics" element={<Navigate to="/report" replace />} />
               <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
               <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
               <Route path="/admin/users" element={<ProtectedRoute><RequireAdmin><AdminUsers /></RequireAdmin></ProtectedRoute>} />

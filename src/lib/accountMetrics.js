@@ -3,7 +3,7 @@
 // Shared account/drawdown/status calculations.
 // Single source of truth for "how far is this account from blowing,
 // and has it passed/failed" — used by both ChallengeCard.jsx and
-// Analytics.jsx. If this logic ever needs to change, change it here once.
+// Report.jsx. If this logic ever needs to change, change it here once.
 
 // ─── Drawdown calculation ───────────────────────────────────────────
 //
