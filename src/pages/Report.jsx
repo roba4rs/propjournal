@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import Sidebar from '../components/Sidebar'
 import AccountSwitcher from '../components/AccountSwitcher'
 import { supabase } from '../supabaseClient'
@@ -307,22 +308,11 @@ const KV = ({ items }) => items.map(e => (
   <div className="rp-kv" key={e.k}><span>{e.k}</span><span className={e.cls || ''}>{e.v}</span></div>
 ))
 
-function TradePage({ t, i, n, account, onGo }) {
+function TradeBody({ t }) {
   const made = t.net > 0, lost = t.net < 0
   const moneyLabel = made ? 'Money made' : lost ? 'Money lost' : 'Breakeven'
   return (
-    <div className="rp-sheetwrap" id={'rp-trade-' + i}>
-      <article className="rp-sheet rp-page">
-        <header className="rp-fl" style={{ gap: 12, alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottom: '0.5px solid var(--border-color)' }}>
-          <div className="rp-fl" style={{ gap: 10, alignItems: 'center' }}>
-            <span className="rp-mono rp-sub">#{t.num}</span>
-            <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-.02em' }}>{t.pair ? t.pair.toUpperCase() : '–'}</span>
-            <span className="rp-pill" style={{ background: 'var(--bg-surface-2)', color: 'var(--text-secondary)' }}>{t.dirLabel}</span>
-            <span className="rp-pill" style={t.badgeStyle}>{t.outcomeLabel}</span>
-          </div>
-          <span className="rp-sub" style={{ textAlign: 'right' }}>{t.dateLong}<br />{sessionLabel(t.session)}</span>
-        </header>
-
+    <>
         <section className="rp-fl" style={{ gap: 36, padding: '16px 0' }}>
           <div className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">Result</span>
             <span className={'rp-mono ' + t.cls} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.03em' }}>{t.rLabel}</span></div>
@@ -356,6 +346,54 @@ function TradePage({ t, i, n, account, onGo }) {
             <div className="rp-shot" style={{ border: '0.5px dashed var(--border-color-2)' }}><span className="rp-sub">No screenshot attached</span></div>
           )}
         </section>
+    </>
+  )
+}
+
+function TradeModal({ t, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+  }, [onClose])
+  return createPortal(
+    <div className="rp-noprint" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
+      <div className="rp-root" role="dialog" aria-modal="true" aria-label={'Trade ' + t.num} onClick={e => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 640, maxHeight: '92vh', overflowY: 'auto', background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)', borderRadius: 12, padding: 'clamp(14px,4vw,24px)' }}>
+        <header className="rp-fl" style={{ gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', paddingBottom: 12, borderBottom: '0.5px solid var(--border-color)' }}>
+          <div className="rp-fl" style={{ gap: 8, alignItems: 'center', minWidth: 0 }}>
+            <span className="rp-mono rp-sub">#{t.num}</span>
+            <span style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-.02em' }}>{t.pair ? t.pair.toUpperCase() : '–'}</span>
+            <span className="rp-pill" style={{ background: 'var(--bg-surface-2)', color: 'var(--text-secondary)' }}>{t.dirLabel}</span>
+            <span className="rp-pill" style={t.badgeStyle}>{t.outcomeLabel}</span>
+          </div>
+          <button onClick={onClose} aria-label="Close" style={{ flex: '0 0 auto', width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'var(--text-muted)', fontSize: 28, lineHeight: 1, cursor: 'pointer' }}>×</button>
+        </header>
+        <div className="rp-sub" style={{ marginTop: 10 }}>{t.dateLong} · {sessionLabel(t.session)}</div>
+        <TradeBody t={t} />
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+function TradePage({ t, i, n, account, onGo }) {
+  return (
+    <div className="rp-sheetwrap" id={'rp-trade-' + i}>
+      <article className="rp-sheet rp-page">
+        <header className="rp-fl" style={{ gap: 12, alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottom: '0.5px solid var(--border-color)' }}>
+          <div className="rp-fl" style={{ gap: 10, alignItems: 'center' }}>
+            <span className="rp-mono rp-sub">#{t.num}</span>
+            <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-.02em' }}>{t.pair ? t.pair.toUpperCase() : '–'}</span>
+            <span className="rp-pill" style={{ background: 'var(--bg-surface-2)', color: 'var(--text-secondary)' }}>{t.dirLabel}</span>
+            <span className="rp-pill" style={t.badgeStyle}>{t.outcomeLabel}</span>
+          </div>
+          <span className="rp-sub" style={{ textAlign: 'right' }}>{t.dateLong}<br />{sessionLabel(t.session)}</span>
+        </header>
+
+        <TradeBody t={t} />
 
         <footer className="rp-fl rp-sub" style={{ justifyContent: 'space-between', paddingTop: 12, marginTop: 12, borderTop: '0.5px solid var(--border-color)', fontSize: 11 }}>
           <span>{account.name} · PropJournal</span><span>Trade {t.num} of {n}</span>
@@ -474,7 +512,7 @@ function Overview({ account, D, onOpen }) {
 
       <div className="rp-card rp-noprint" style={{ padding: '20px 8px 8px' }}>
         <div className="rp-fl" style={{ justifyContent: 'space-between', alignItems: 'baseline', padding: '0 12px 10px' }}>
-          <h2 className="rp-h2">All trades</h2><span className="rp-sub">Select a trade to open its page</span>
+          <h2 className="rp-h2">All trades</h2><span className="rp-sub">Select a trade to view it</span>
         </div>
         <div style={{ overflowX: 'auto' }}><div className="rp-tlist" style={{ minWidth: 600, maxHeight: 440, overflowY: 'auto' }}>
           <div className="rp-trow rp-hd"><span>#</span><span>Date</span><span>Pair</span><span>Dir</span><span>Planned</span><span>Result</span><span>Net $</span></div>
@@ -502,7 +540,7 @@ export default function Report() {
   const [accId, setAccId] = useState(null)
   const [period, setPeriod] = useState('all')
   const [tab, setTab] = useState('overview')
-  const [jump, setJump] = useState(null)
+  const [modalTrade, setModalTrade] = useState(null)
   const [printing, setPrinting] = useState(false)
 
   useEffect(() => {
@@ -580,12 +618,7 @@ export default function Report() {
     const el = document.getElementById('rp-trade-' + i)
     if (el) el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
   }
-  const openTrade = (i) => { setTab('trades'); setJump(n - 1 - i) } // i = chronological index; sheets run newest first
-  useEffect(() => {
-    if (jump == null || tab !== 'trades') return
-    const id = setTimeout(() => { goTo(jump, false); setJump(null) }, 0)
-    return () => clearTimeout(id)
-  }, [jump, tab])
+  const openTrade = (i) => setModalTrade(D.T[i]) // i = chronological index into D.T
   const showOverview = printing || tab === 'overview'
   const showTrades = printing || tab === 'trades'
 
@@ -667,13 +700,9 @@ export default function Report() {
               ) : (
                 <>
                   {showOverview && <Overview account={account} D={D} onOpen={openTrade} />}
+                  {modalTrade && !printing && <TradeModal t={modalTrade} onClose={() => setModalTrade(null)} />}
                   {showTrades && (
                     <div className="rp-col" style={{ gap: 20, alignItems: 'center' }}>
-                      <div className="rp-fl rp-noprint" style={{ flexWrap: 'nowrap', gap: 6, overflowX: 'auto', paddingBottom: 4, width: '100%' }}>
-                        {newestFirst.map((t, i) => (
-                          <button key={t.id || i} className={'rp-chip ' + (t.outcome === 'win' ? 'win' : t.outcome === 'loss' ? 'loss' : '')} onClick={() => goTo(i)} aria-label={'Go to trade ' + t.num}>{t.num}</button>
-                        ))}
-                      </div>
                       {newestFirst.map((t, i) => <TradePage t={t} i={i} n={n} account={account} onGo={goTo} key={t.id || t.num} />)}
                     </div>
                   )}
