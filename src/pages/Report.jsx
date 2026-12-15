@@ -561,6 +561,15 @@ export default function Report() {
   const [tab, setTab] = useState('overview')
   const [modalTrade, setModalTrade] = useState(null)
   const [printing, setPrinting] = useState(false)
+  const [userName, setUserName] = useState('')
+  const todayLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      const meta = data?.user?.user_metadata
+      const full = meta?.full_name || meta?.name || data?.user?.email?.split('@')[0] || ''
+      setUserName(full.split(' ')[0])
+    }).catch(() => {})
+  }, [])
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= 768)
@@ -664,16 +673,14 @@ export default function Report() {
             <div className={'rp-root rp-col' + (isMobile ? ' rp-m' : '')} style={{ gap: isMobile ? 10 : 0, maxWidth: 1600, margin: '0 auto', padding: isMobile ? '14px 14px 16px' : 0 }}>
               {isMobile ? (
                 <>
-                  <div style={{ paddingBottom: 12, borderBottom: '1px solid var(--border-color)' }}>
-                    <div style={{ fontSize: 11, color: 'var(--text-faint)', marginBottom: 3 }}>
-                      Report · {account.name}
-                    </div>
-                    <div className={'rp-mono ' + D.kpis[0].cls} style={{ fontSize: 36, fontWeight: 500, lineHeight: 1, letterSpacing: '-.04em', marginBottom: 5 }}>
-                      {D.s.n ? D.kpis[0].value : '$0'}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                      {D.s.n} trades · {D.s.days} days{D.s.n ? ' · ' + D.s.firstDate + ' – ' + D.s.lastDate : ''}
-                    </div>
+                  <div className="rp-hi">
+                    <span className="rp-hi-n">Hi{userName ? ', ' + userName : ''}</span>
+                    <span className="rp-hi-d">{todayLabel}</span>
+                  </div>
+                  <div className="rp-mhead">
+                    <div className="rp-mhead-l">Report · {account.name}</div>
+                    <div className={'rp-mhead-v ' + D.kpis[0].cls}>{D.s.n ? D.kpis[0].value : '$0'}</div>
+                    <div className="rp-mhead-s">{D.s.n} trades · {D.s.days} days</div>
                   </div>
                   <div className="rp-fl rp-noprint" style={{ gap: 8, flexWrap: 'nowrap' }}>
                     <select className="rp-sel" style={{ flex: 1, minWidth: 0 }} aria-label="Period" value={period} onChange={e => setPeriod(e.target.value)}>
@@ -861,7 +868,22 @@ button.rp-trow:hover{background:var(--bg-surface-2)}
 }
 
 /* Mobile: same frame as the Dashboard (tight gutters, compact cards), Signal Terminal panels inside */
-.rp-m .rp-content{gap:10px;padding-top:6px}
+.rp-m{font-family:Inter,var(--font-sans),system-ui,sans-serif;padding:0!important}
+.rp-m .rp-mono{font-family:'JetBrains Mono',var(--font-mono),monospace}
+.rp-m>*{margin-left:14px;margin-right:14px}
+.rp-m>.rp-hi{margin-left:16px;margin-right:16px}
+.rp-m .rp-hi{display:flex;align-items:center;margin:16px 16px 0}
+.rp-m .rp-hi-n{font-size:14px;font-weight:600}
+.rp-m .rp-hi-d{margin-left:8px;font-family:'JetBrains Mono',var(--font-mono),monospace;font-size:11px;color:var(--text-muted)}
+.rp-m .rp-mhead{margin:0;padding:14px 16px 12px;border-bottom:.5px solid var(--bg-surface)}
+.rp-m .rp-mhead-l{font-size:11px;color:var(--text-faint);margin-bottom:3px}
+.rp-m .rp-mhead-v{font-size:36px;font-weight:500;line-height:1;margin-bottom:5px}
+.rp-m .rp-mhead-s{font-size:11px;color:var(--text-muted)}
+.rp-m>.rp-fl,.rp-m>.rp-tabs{margin-top:10px}
+.rp-m .rp-card,.rp-m .rp-strip,.rp-m .rp-kpis{border:.5px solid var(--border-color);border-radius:10px}
+.rp-m .rp-kpis{background:var(--border-color)}
+.rp-m .rp-sheet,.rp-m .rp-modal{border-width:.5px;border-radius:10px}
+.rp-m .rp-content{gap:8px;padding-top:8px;margin-bottom:16px}
 .rp-m .rp-card{padding:14px}
 .rp-m .rp-panel,.rp-m .rp-equity{padding:14px}
 .rp-m .rp-strip{grid-template-columns:1fr 1fr}
