@@ -55,13 +55,6 @@ function inPeriod(dateStr, period) {
   }
   return true
 }
-const PERIODS = [
-  { v: 'all', l: 'All time' },
-  { v: '30', l: 'Last 30 days' },
-  { v: 'this_month', l: 'This month' },
-  { v: 'last_month', l: 'Last month' },
-]
-
 // ─── Report computation ─────────────────────────────────────────────
 // Stored pnl is GROSS; net = gross + commission + swap (commission/swap are stored signed).
 // R is derived from the logged outcome: win = planned R:R, loss = −1, breakeven = 0.
@@ -557,10 +550,9 @@ export default function Report() {
   const [error, setError] = useState(null)
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768)
   const [accId, setAccId] = useState(null)
-  const [period, setPeriod] = useState('all')
+  const period = 'all' // period filter removed from the UI for now; computeReport still supports it
   const [tab, setTab] = useState('overview')
   const [modalTrade, setModalTrade] = useState(null)
-  const [printing, setPrinting] = useState(false)
   const [userName, setUserName] = useState('')
   const todayLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
   useEffect(() => {
@@ -632,22 +624,13 @@ export default function Report() {
   const n = D ? D.T.length : 0
   const newestFirst = useMemo(() => (D ? [...D.T].reverse() : []), [D])
 
-  // Print = overview + every trade page, one per sheet
-  useEffect(() => {
-    if (!printing) return
-    const done = () => setPrinting(false)
-    window.addEventListener('afterprint', done)
-    const id = setTimeout(() => window.print(), 50)
-    return () => { clearTimeout(id); window.removeEventListener('afterprint', done) }
-  }, [printing])
-
   const goTo = (i) => {
     const el = document.getElementById('rp-trade-' + i)
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   const openTrade = (i) => setModalTrade(D.T[i]) // i = chronological index into D.T
-  const showOverview = printing || tab === 'overview'
-  const showTrades = printing || tab === 'trades'
+  const showOverview = tab === 'overview'
+  const showTrades = tab === 'trades'
 
   return (
     <>
@@ -682,12 +665,6 @@ export default function Report() {
                     <div className={'rp-mhead-v ' + D.kpis[0].cls}>{D.s.n ? D.kpis[0].value : '$0'}</div>
                     <div className="rp-mhead-s">{D.s.n} trades · {D.s.days} days</div>
                   </div>
-                  <div className="rp-fl rp-noprint" style={{ gap: 8, flexWrap: 'nowrap' }}>
-                    <select className="rp-sel" style={{ flex: 1, minWidth: 0 }} aria-label="Period" value={period} onChange={e => setPeriod(e.target.value)}>
-                      {PERIODS.map(p => <option key={p.v} value={p.v}>{p.l}</option>)}
-                    </select>
-                    <button className="rp-btn" disabled={!n} onClick={() => setPrinting(true)}>Print / PDF</button>
-                  </div>
                 </>
               ) : (
                 <header className="rp-top">
@@ -704,11 +681,6 @@ export default function Report() {
                       <select className="rp-sel" aria-label="Report account" value={accId || ''} onChange={e => pickAccount({ id: e.target.value })}>
                         {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                       </select></label>
-                    <label className="rp-control rp-period"><span className="rp-lbl">Period</span>
-                      <select className="rp-sel" aria-label="Report period" value={period} onChange={e => setPeriod(e.target.value)}>
-                        {PERIODS.map(p => <option key={p.v} value={p.v}>{p.l}</option>)}
-                      </select></label>
-                    <button className="rp-btn" disabled={!n} onClick={() => setPrinting(true)}>Print / Save PDF</button>
                   </div>
                 </header>
               )}
@@ -727,7 +699,7 @@ export default function Report() {
               ) : (
                 <>
                   {showOverview && <Overview account={account} D={D} onOpen={openTrade} />}
-                  {modalTrade && !printing && <TradeModal t={modalTrade} onClose={() => setModalTrade(null)} />}
+                  {modalTrade && <TradeModal t={modalTrade} onClose={() => setModalTrade(null)} />}
                   {showTrades && (
                     <div className="rp-content" style={{ gap: 20, alignItems: 'center' }}>
                       {newestFirst.map((t, i) => <TradePage t={t} i={i} n={n} account={account} onGo={goTo} key={t.id || t.num} />)}
