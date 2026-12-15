@@ -295,7 +295,7 @@ function computeReport(account, rawTrades, period) {
     T, skipped, kpis, breakdowns, dist, extremes, behaviour, costs, rules, status: statusMeta, useR,
     chart: { line, area, dd, zeroY: Y(0).toFixed(1) },
     s: {
-      n, days: days.length, lifeDays: Object.keys(life.dayMap).length, balance: money(life.balance),
+      n, days: days.length, lifeTrades: life.trades.length, lifeDays: Object.keys(life.dayMap).length, balance: money(life.balance),
       growth: pct(size ? ((life.balance - size) / size) * 100 : 0), growthCls: cls(life.balance - size),
       peak: useR ? rFmt(peakR) : money(peakNet, true), maxDD: money(-maxDD), maxDDLabel: useR ? rFmt(-maxDDR) : money(-maxDD), longestDD, sqn: Rs.length > 1 ? sqn.toFixed(2) : '–',
       firstDate: n ? fmtD(T[0].day) : '–', lastDate: n ? fmtD(T[n - 1].day) : '–',
@@ -307,46 +307,65 @@ function computeReport(account, rawTrades, period) {
 const KV = ({ items }) => items.map(e => (
   <div className="rp-kv" key={e.k}><span>{e.k}</span><span className={e.cls || ''}>{e.v}</span></div>
 ))
+const tradeNo = (t) => 'TRADE / ' + String(t.num).padStart(3, '0')
 
 function TradeBody({ t }) {
   const made = t.net > 0, lost = t.net < 0
   const moneyLabel = made ? 'Money made' : lost ? 'Money lost' : 'Breakeven'
   return (
     <>
-        <section className="rp-fl" style={{ gap: 36, padding: '16px 0' }}>
-          <div className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">Result</span>
-            <span className={'rp-mono ' + t.cls} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.03em' }}>{t.rLabel}</span></div>
-          <div className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">{moneyLabel}</span>
-            <span className={'rp-mono ' + t.cls} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.03em' }}>{t.netLabel}</span></div>
-        </section>
+      <section className="rp-fl" style={{ gap: 36, padding: '18px 0' }}>
+        <div className="rp-col" style={{ gap: 6 }}><span className="rp-lbl">Result</span>
+          <strong className={'rp-mono rp-big ' + t.cls}>{t.rLabel}</strong></div>
+        <div className="rp-col" style={{ gap: 6 }}><span className="rp-lbl">{moneyLabel}</span>
+          <strong className={'rp-mono rp-big ' + t.cls}>{t.netLabel}</strong></div>
+      </section>
 
-        <section className="rp-cols" style={{ gap: '14px 24px' }}>
-          <div><span className="rp-lbl">Execution</span>
-            <KV items={[{ k: 'Entry', v: fmtPrice(t.entry) }, { k: 'Stop loss', v: fmtPrice(t.stop_loss) }, { k: 'Take profit', v: fmtPrice(t.take_profit) }, { k: 'Planned R:R', v: t.rrLabel }, { k: 'Risk', v: t.riskL }]} /></div>
-          <div><span className="rp-lbl">Money</span>
-            <KV items={[{ k: 'Gross P&L', v: money(t.gross, true) }, { k: 'Commission', v: money(t.comm, true) }, { k: 'Swap', v: money(t.swap, true) }, { k: 'Net P&L', v: t.netLabel }, { k: '% of account', v: t.pctL }]} /></div>
-          <div><span className="rp-lbl">Account</span>
-            <KV items={[{ k: 'Balance before', v: money(t.balBefore) }, { k: 'Balance after', v: money(t.balAfter) }, { k: 'Drawdown', v: t.ddL }, { k: 'Streak', v: t.streakL }, { k: "Day's P&L", v: money(t.dayNet, true) }]} /></div>
-        </section>
+      <section className="rp-cols" style={{ gap: '16px 24px' }}>
+        <div><span className="rp-lbl">Execution</span>
+          <KV items={[{ k: 'Entry', v: fmtPrice(t.entry) }, { k: 'Stop loss', v: fmtPrice(t.stop_loss) }, { k: 'Take profit', v: fmtPrice(t.take_profit) }, { k: 'Planned R:R', v: t.rrLabel }, { k: 'Risk', v: t.riskL }]} /></div>
+        <div><span className="rp-lbl">Money</span>
+          <KV items={[{ k: 'Gross P&L', v: money(t.gross, true) }, { k: 'Commission', v: money(t.comm, true) }, { k: 'Swap', v: money(t.swap, true) }, { k: 'Net P&L', v: t.netLabel }, { k: '% of account', v: t.pctL }]} /></div>
+        <div><span className="rp-lbl">Account at this trade</span>
+          <KV items={[{ k: 'Balance before', v: money(t.balBefore) }, { k: 'Balance after', v: money(t.balAfter) }, { k: 'Drawdown', v: t.ddL }, { k: 'Streak', v: t.streakL }, { k: "Day's P&L", v: money(t.dayNet, true) }]} /></div>
+      </section>
 
-        <section className="rp-col" style={{ gap: 6, marginTop: 16 }}>
-          <span className="rp-lbl">Description</span>
-          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-            {t.notes || <span className="rp-sub">No description for this trade.</span>}
-          </p>
-        </section>
+      <section className="rp-col" style={{ gap: 8, marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--border-color)' }}>
+        <span className="rp-lbl">Description</span>
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.75, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {t.notes || <span className="rp-sub">No description for this trade.</span>}
+        </p>
+      </section>
 
-        <section className="rp-col" style={{ gap: 6, marginTop: 16, flex: 1, minHeight: 0 }}>
-          <span className="rp-lbl">Screenshot</span>
-          {t.screenshot_url ? (
-            <a href={t.screenshot_url} target="_blank" rel="noreferrer" className="rp-shot">
-              <img src={t.screenshot_url} alt={'Chart screenshot, trade ' + t.num} loading="lazy" />
-            </a>
-          ) : (
-            <div className="rp-shot" style={{ border: '0.5px dashed var(--border-color-2)' }}><span className="rp-sub">No screenshot attached</span></div>
-          )}
-        </section>
+      <section className="rp-col" style={{ gap: 8, marginTop: 16, flex: 1, minHeight: 0 }}>
+        <span className="rp-lbl">Screenshot</span>
+        {t.screenshot_url ? (
+          <a href={t.screenshot_url} target="_blank" rel="noreferrer" className="rp-shot">
+            <img src={t.screenshot_url} alt={'Chart screenshot, trade ' + t.num} loading="lazy" />
+          </a>
+        ) : (
+          <div className="rp-shot rp-shot-empty"><span className="rp-sub">No screenshot attached</span></div>
+        )}
+      </section>
     </>
+  )
+}
+
+function TradeHead({ t, big, onClose }) {
+  return (
+    <header className="rp-thead">
+      <div className="rp-fl" style={{ gap: 10, alignItems: 'center', minWidth: 0 }}>
+        <span className="rp-tnum rp-mono">{tradeNo(t)}</span>
+        <span className="rp-tpair" style={big ? { fontSize: 26 } : undefined}>{t.pair ? t.pair.toUpperCase() : '–'}</span>
+        <span className="rp-badge">{t.dirLabel}</span>
+        <span className={'rp-badge ' + t.outcome}>{t.outcomeLabel}</span>
+      </div>
+      {onClose ? (
+        <button onClick={onClose} aria-label="Close" className="rp-x">×</button>
+      ) : (
+        <span className="rp-sub" style={{ textAlign: 'right' }}>{t.dateLong}<br />{sessionLabel(t.session)}</span>
+      )}
+    </header>
   )
 }
 
@@ -360,17 +379,8 @@ function TradeModal({ t, onClose }) {
   }, [onClose])
   return createPortal(
     <div className="rp-noprint" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-      <div className="rp-root" role="dialog" aria-modal="true" aria-label={'Trade ' + t.num} onClick={e => e.stopPropagation()}
-        style={{ width: '100%', maxWidth: 640, maxHeight: '92vh', overflowY: 'auto', background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)', borderRadius: 12, padding: 'clamp(14px,4vw,24px)' }}>
-        <header className="rp-fl" style={{ gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', paddingBottom: 12, borderBottom: '0.5px solid var(--border-color)' }}>
-          <div className="rp-fl" style={{ gap: 8, alignItems: 'center', minWidth: 0 }}>
-            <span className="rp-mono rp-sub">#{t.num}</span>
-            <span style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-.02em' }}>{t.pair ? t.pair.toUpperCase() : '–'}</span>
-            <span className="rp-pill" style={{ background: 'var(--bg-surface-2)', color: 'var(--text-secondary)' }}>{t.dirLabel}</span>
-            <span className="rp-pill" style={t.badgeStyle}>{t.outcomeLabel}</span>
-          </div>
-          <button onClick={onClose} aria-label="Close" style={{ flex: '0 0 auto', width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'var(--text-muted)', fontSize: 28, lineHeight: 1, cursor: 'pointer' }}>×</button>
-        </header>
+      <div className="rp-root rp-modal" role="dialog" aria-modal="true" aria-label={'Trade ' + t.num} onClick={e => e.stopPropagation()}>
+        <TradeHead t={t} onClose={onClose} />
         <div className="rp-sub" style={{ marginTop: 10 }}>{t.dateLong} · {sessionLabel(t.session)}</div>
         <TradeBody t={t} />
       </div>
@@ -383,28 +393,30 @@ function TradePage({ t, i, n, account, onGo }) {
   return (
     <div className="rp-sheetwrap" id={'rp-trade-' + i}>
       <article className="rp-sheet rp-page">
-        <header className="rp-fl" style={{ gap: 12, alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottom: '0.5px solid var(--border-color)' }}>
-          <div className="rp-fl" style={{ gap: 10, alignItems: 'center' }}>
-            <span className="rp-mono rp-sub">#{t.num}</span>
-            <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-.02em' }}>{t.pair ? t.pair.toUpperCase() : '–'}</span>
-            <span className="rp-pill" style={{ background: 'var(--bg-surface-2)', color: 'var(--text-secondary)' }}>{t.dirLabel}</span>
-            <span className="rp-pill" style={t.badgeStyle}>{t.outcomeLabel}</span>
-          </div>
-          <span className="rp-sub" style={{ textAlign: 'right' }}>{t.dateLong}<br />{sessionLabel(t.session)}</span>
-        </header>
-
+        <TradeHead t={t} big />
         <TradeBody t={t} />
-
-        <footer className="rp-fl rp-sub" style={{ justifyContent: 'space-between', paddingTop: 12, marginTop: 12, borderTop: '0.5px solid var(--border-color)', fontSize: 11 }}>
+        <footer className="rp-fl rp-sub" style={{ justifyContent: 'space-between', paddingTop: 12, marginTop: 12, borderTop: '1px solid var(--border-color)', fontSize: 11 }}>
           <span>{account.name} · PropJournal</span><span>Trade {t.num} of {n}</span>
         </footer>
       </article>
 
       <div className="rp-fl rp-noprint rp-nav" style={{ gap: 8, alignItems: 'center', justifyContent: 'space-between', width: '100%', maxWidth: 794, flexWrap: 'nowrap' }}>
         <button className="rp-btn" disabled={i <= 0} onClick={() => onGo(i - 1)}>← Previous</button>
-        <span className="rp-mono rp-sub" style={{ fontSize: 13 }}>Trade {t.num} / {n}</span>
+        <span className="rp-mono rp-sub" style={{ fontSize: 12 }}>{String(t.num).padStart(2, '0')} / {n}</span>
         <button className="rp-btn" disabled={i >= n - 1} onClick={() => onGo(i + 1)}>Next →</button>
       </div>
+    </div>
+  )
+}
+
+function PanelHead({ label, title, note, sub }) {
+  return (
+    <div className="rp-ph">
+      <div>
+        <span className="rp-lbl">{label}</span>
+        <h2 className="rp-h2" style={{ marginTop: 7 }}>{title}{sub ? <span className="rp-sub"> {sub}</span> : null}</h2>
+      </div>
+      {note ? <span className="rp-sub">{note}</span> : null}
     </div>
   )
 }
@@ -412,119 +424,126 @@ function TradePage({ t, i, n, account, onGo }) {
 function Overview({ account, D, onOpen }) {
   const s = D.s
   const unit = D.useR ? 'R' : '$'
+  const personal = account.type === 'personal'
+  const strip = [
+    ['Status', <span style={{ color: personal ? 'var(--text-secondary)' : D.status.color }}><span className="rp-dot" />{personal ? 'Personal' : D.status.label}</span>],
+    ['Starting balance', <span className="rp-mono">{money(parseFloat(account.account_size) || 0)}</span>],
+    ['Current balance', <span className="rp-mono">{s.balance}</span>],
+    ['Growth', <span className={'rp-mono ' + s.growthCls}>{s.growth}</span>],
+    ['Trades', <span className="rp-mono">{s.lifeTrades}</span>],
+    ['Trading days', <span className="rp-mono">{s.lifeDays}</span>],
+  ]
   return (
-    <div className="rp-col" style={{ gap: 20 }}>
-      <div className="rp-card rp-fl rp-strip" style={{ gap: 28, alignItems: 'center', padding: '16px 20px' }}>
-        {[
-          ['Status', <span style={{ fontWeight: 700, color: D.status.color }}>{account.type === 'personal' ? 'Personal' : D.status.label}</span>],
-          ['Starting balance', <span className="rp-mono">{money(parseFloat(account.account_size) || 0)}</span>],
-          ['Current balance', <span className="rp-mono">{s.balance}</span>],
-          ['Growth', <span className={'rp-mono ' + s.growthCls}>{s.growth}</span>],
-          ['Trading days', <span className="rp-mono">{s.lifeDays}</span>],
-        ].map(([l, v]) => (
-          <div className="rp-col" style={{ gap: 4 }} key={l}><span className="rp-lbl">{l}</span><span style={{ fontSize: 14 }}>{v}</span></div>
+    <div className="rp-content">
+      <section className="rp-strip" aria-label="Account summary">
+        {strip.map(([l, v]) => (
+          <div className="rp-strip-item" key={l}><span className="rp-lbl">{l}</span><span className="rp-strip-v">{v}</span></div>
         ))}
+      </section>
+
+      <div className="rp-hero">
+        <section className="rp-card rp-equity">
+          <PanelHead label="Performance trajectory" title="Equity curve" sub={'/ ' + (D.useR ? 'cumulative R' : 'cumulative net $')} note={'Peak ' + s.peak + ' · DD ' + s.maxDDLabel} />
+          <svg className="rp-chart rp-eq" viewBox="0 0 1000 220" preserveAspectRatio="none" style={{ height: 185 }} role="img" aria-label={'Equity curve in ' + unit}>
+            <line className="rp-chart-grid" x1="0" y1={D.chart.zeroY} x2="1000" y2={D.chart.zeroY} />
+            <path className="rp-chart-area" d={D.chart.area} />
+            <path className="rp-chart-line" d={D.chart.line} />
+          </svg>
+          <div className="rp-note"><span className="rp-sub">Drawdown from peak · longest {s.longestDD} trades</span><span className="rp-mono rp-neg">{s.maxDD}</span></div>
+          <svg className="rp-chart" viewBox="0 0 1000 70" preserveAspectRatio="none" style={{ height: 70 }} role="img" aria-label="Drawdown chart">
+            <path className="rp-dd-area" d={D.chart.dd} />
+          </svg>
+        </section>
+
+        <section className="rp-kpis" aria-label="Performance metrics">
+          {D.kpis.map(k => (
+            <article className="rp-kpi" key={k.label} title={k.hint}>
+              <span className="rp-lbl">{k.label}</span>
+              <strong className={'rp-mono rp-kpi-v ' + k.cls}>{k.value}</strong>
+            </article>
+          ))}
+        </section>
       </div>
 
-      <div className="rp-grid rp-kpis" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))' }}>
-        {D.kpis.map(k => (
-          <div className="rp-card rp-col" style={{ gap: 8, padding: '16px 18px' }} key={k.label}>
-            <span className="rp-lbl">{k.label}</span>
-            <span className={'rp-mono rp-kpi-v ' + k.cls} style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{k.value}</span>
-            <span className="rp-sub">{k.hint}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="rp-card rp-col" style={{ gap: 14 }}>
-        <div className="rp-fl" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-          <h2 className="rp-h2">Equity curve ({D.useR ? 'cumulative R' : 'cumulative net $'})</h2>
-          <span className="rp-sub">Peak {s.peak} · Max drawdown {s.maxDDLabel}{D.useR ? ' (' + s.maxDD + ')' : ''}</span>
-        </div>
-        <svg viewBox="0 0 1000 220" preserveAspectRatio="none" className="rp-eq" style={{ width: '100%', height: 220, display: 'block' }} role="img" aria-label={'Equity curve in ' + unit}>
-          <line x1="0" y1={D.chart.zeroY} x2="1000" y2={D.chart.zeroY} stroke="var(--border-color-2)" strokeDasharray="4 4" />
-          <path d={D.chart.area} fill="rgba(var(--brand-rgb),.12)" />
-          <path d={D.chart.line} fill="none" stroke="var(--brand)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <div className="rp-fl" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h2 className="rp-h2" style={{ fontSize: 13 }}>Drawdown from peak ({unit})</h2>
-          <span className="rp-sub">Longest drawdown: {s.longestDD} trades</span>
-        </div>
-        <svg viewBox="0 0 1000 90" preserveAspectRatio="none" style={{ width: '100%', height: 90, display: 'block' }} role="img" aria-label="Drawdown chart">
-          <path d={D.chart.dd} fill="rgba(192,53,53,.22)" stroke="var(--red)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-        </svg>
-      </div>
-
-      <div className="rp-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,340px),1fr))' }}>
-        {D.rules.length > 0 && (
-          <div className="rp-card rp-col" style={{ gap: 16 }}>
-            <div className="rp-fl" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}><h2 className="rp-h2">Challenge rules</h2><span className="rp-sub">Lifetime</span></div>
-            {D.rules.map(r => (
-              <div className="rp-col" style={{ gap: 6 }} key={r.label}>
-                <div className="rp-fl" style={{ justifyContent: 'space-between', fontSize: 13, flexWrap: 'nowrap', gap: 8 }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>{r.label}</span><span className="rp-mono">{r.text}</span>
+      <div className="rp-duo">
+        {D.rules.length ? (
+          <section className="rp-card rp-panel">
+            <PanelHead label="Guardrails" title="Challenge rules" note="Live usage" />
+            <div className="rp-rules">
+              {D.rules.map(r => (
+                <div className="rp-rule" key={r.label}>
+                  <div className="rp-rule-meta"><span>{r.label}</span><span className="rp-mono">{r.text} <span className="rp-sub">{r.pct}</span></span></div>
+                  <div className="rp-bar"><div style={{ width: r.pct, '--c': r.color }} /></div>
                 </div>
-                <div className="rp-bar"><div style={{ width: r.pct, backgroundColor: r.color }} /></div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <section className="rp-card rp-panel">
+            <span className="rp-lbl">{personal ? 'Personal account' : 'Challenge rules'}</span>
+            <h2 className="rp-h2" style={{ margin: '8px 0 16px' }}>{personal ? 'No challenge restrictions' : 'No rules set yet'}</h2>
+            <p className="rp-sub" style={{ margin: 0 }}>{personal ? 'This account is tracked without profit targets or drawdown rules.' : 'Add a profit target or drawdown limit to this account to track it here.'}</p>
+          </section>
         )}
-        <div className="rp-card rp-col" style={{ gap: 14 }}>
-          <div className="rp-fl" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}><h2 className="rp-h2">R-multiple distribution</h2><span className="rp-sub">SQN {s.sqn}</span></div>
+        <section className="rp-card rp-panel">
+          <PanelHead label="Outcome shape" title="R-multiple distribution" note={'SQN ' + s.sqn} />
           {D.dist.length === 0 ? <span className="rp-sub">No trades with a recorded R yet.</span> : (
-            <div className="rp-fl" style={{ flexWrap: 'nowrap', alignItems: 'flex-end', gap: 10, height: 170, paddingTop: 8 }}>
+            <div className="rp-dist">
               {D.dist.map(b => (
-                <div className="rp-col" style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 6, height: '100%' }} key={b.label}>
-                  <span className="rp-mono" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{b.n}</span>
-                  <div style={{ width: '100%', maxWidth: 64, borderRadius: '6px 6px 0 0', height: b.h, backgroundColor: b.c }} />
-                  <span className="rp-mono rp-sub">{b.label}</span>
+                <div className="rp-dist-col" key={b.label}>
+                  <span className="rp-dist-n rp-mono">{b.n}</span>
+                  <div className="rp-dist-bar" style={{ height: b.h, '--c': b.c }} />
+                  <span className="rp-dist-l rp-mono">{b.label}</span>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </section>
       </div>
 
-      <div className="rp-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,520px),1fr))' }}>
-        {D.breakdowns.map(g => (
-          <div className="rp-card rp-col" style={{ gap: 6, overflowX: 'auto' }} key={g.title}>
-            <h2 className="rp-h2" style={{ marginBottom: 6 }}>{g.title}</h2>
+      <section className="rp-bgrid" aria-label="Performance breakdowns">
+        {D.breakdowns.map((g, idx) => (
+          <article className="rp-card rp-panel" style={{ overflow: 'hidden' }} key={g.title}>
+            <div className="rp-fl" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'nowrap', marginBottom: 12 }}>
+              <h2 className="rp-h2">{g.title}</h2><span className="rp-mono rp-sub">{String(idx + 1).padStart(2, '0')}</span>
+            </div>
             <div className="rp-row rp-hd"><span>{g.col}</span><span>Trades</span><span>Win %</span><span>Net R</span><span>Net $</span><span></span></div>
             {g.rows.map(r => (
               <div className="rp-row" key={r.label}>
-                <span style={{ fontWeight: 600 }}>{r.label}</span>
+                <strong>{r.label}</strong>
                 <span className="rp-mono">{r.n}</span>
                 <span className="rp-mono">{r.wr}</span>
                 <span className={'rp-mono ' + (r.hasR ? r.cls : '')}>{r.r}</span>
                 <span className={'rp-mono ' + r.cls}>{r.pnl}</span>
-                <div className="rp-bar"><div style={{ width: r.bar, backgroundColor: r.barC }} /></div>
+                <div className="rp-bar"><div style={{ width: r.bar, '--c': r.barC }} /></div>
               </div>
             ))}
-          </div>
+          </article>
         ))}
-      </div>
+      </section>
 
-      <div className="rp-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))' }}>
-        <div className="rp-card"><h2 className="rp-h2" style={{ marginBottom: 8 }}>Best &amp; worst</h2><KV items={D.extremes} /></div>
-        <div className="rp-card"><h2 className="rp-h2" style={{ marginBottom: 8 }}>Streaks &amp; behaviour</h2><KV items={D.behaviour} /></div>
-        <div className="rp-card"><h2 className="rp-h2" style={{ marginBottom: 8 }}>Costs</h2><KV items={D.costs} /></div>
-      </div>
+      <section className="rp-three">
+        <article className="rp-card rp-panel"><div className="rp-ph"><h2 className="rp-h2">Best &amp; worst</h2><span className="rp-lbl">Extremes</span></div><KV items={D.extremes} /></article>
+        <article className="rp-card rp-panel"><div className="rp-ph"><h2 className="rp-h2">Streaks &amp; behaviour</h2><span className="rp-lbl">Rhythm</span></div><KV items={D.behaviour} /></article>
+        <article className="rp-card rp-panel"><div className="rp-ph"><h2 className="rp-h2">Costs</h2><span className="rp-lbl">Friction</span></div><KV items={D.costs} /></article>
+      </section>
 
-      <div className="rp-card rp-noprint" style={{ padding: '20px 8px 8px' }}>
-        <div className="rp-fl" style={{ justifyContent: 'space-between', alignItems: 'baseline', padding: '0 12px 10px' }}>
-          <h2 className="rp-h2">All trades</h2><span className="rp-sub">Select a trade to view it</span>
+      <section className="rp-card rp-trades rp-noprint">
+        <div className="rp-ph" style={{ padding: '0 12px' }}>
+          <div><span className="rp-lbl">Execution log</span><h2 className="rp-h2" style={{ marginTop: 7 }}>All trades</h2></div>
+          <span className="rp-sub">Select a trade to view it</span>
         </div>
-        <div style={{ overflowX: 'auto' }}><div className="rp-tlist" style={{ minWidth: 600, maxHeight: 440, overflowY: 'auto' }}>
+        <div className="rp-table">
           <div className="rp-trow rp-hd"><span>#</span><span>Date</span><span>Pair</span><span>Dir</span><span>Planned</span><span>Result</span><span>Net $</span></div>
           {D.T.map((t, i) => ({ t, i })).reverse().map(({ t, i }) => (
-            <button className="rp-trow" type="button" key={t.id || i} onClick={() => onOpen(i)}>
-              <span className="rp-mono rp-sub">{t.num}</span><span className="rp-mono">{t.dateShort}</span>
-              <span style={{ fontWeight: 600 }}>{t.pair ? t.pair.toUpperCase() : '–'}</span><span>{t.dirLabel}</span>
+            <button className="rp-trow" type="button" key={t.id || i} onClick={() => onOpen(i)} aria-label={'Open trade ' + t.num + ', ' + (t.pair || '')}>
+              <span className="rp-mono rp-sub">{String(t.num).padStart(2, '0')}</span><span className="rp-mono">{t.dateShort}</span>
+              <strong>{t.pair ? t.pair.toUpperCase() : '–'}</strong><span>{t.dirLabel}</span>
               <span className="rp-mono">{t.rrLabel}</span><span className={'rp-mono ' + t.cls}>{t.rLabel}</span><span className={'rp-mono ' + t.cls}>{t.netLabel}</span>
             </button>
           ))}
-        </div></div>
-      </div>
+        </div>
+      </section>
     </div>
   )
 }
@@ -613,10 +632,9 @@ export default function Report() {
     return () => { clearTimeout(id); window.removeEventListener('afterprint', done) }
   }, [printing])
 
-  // Scroll to a trade's sheet; if we're on another tab, switch first and scroll after it renders
-  const goTo = (i, smooth = true) => {
+  const goTo = (i) => {
     const el = document.getElementById('rp-trade-' + i)
-    if (el) el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   const openTrade = (i) => setModalTrade(D.T[i]) // i = chronological index into D.T
   const showOverview = printing || tab === 'overview'
@@ -633,7 +651,7 @@ export default function Report() {
             ) : null}
           />
         </div>
-        <main className="rp-main" style={{ flex: 1, minWidth: 0, marginLeft: isMobile ? 0 : (collapsed ? 60 : 220), padding: isMobile ? '52px 0 calc(60px + env(safe-area-inset-bottom))' : '40px', transition: 'margin-left 0.2s' }}>
+        <main className="rp-main" style={{ flex: 1, minWidth: 0, marginLeft: isMobile ? 0 : (collapsed ? 60 : 220), padding: isMobile ? '52px 0 calc(60px + env(safe-area-inset-bottom))' : '24px 26px 50px', transition: 'margin-left 0.2s' }}>
           {loading ? (
             <div className="rp-card"><span className="rp-sub">Loading report…</span></div>
           ) : error ? (
@@ -643,14 +661,14 @@ export default function Report() {
               <div className="rp-sub">No accounts yet — add one from Challenges and log some trades to see your report here.</div>
             </div>
           ) : (
-            <div className={'rp-root rp-col' + (isMobile ? ' rp-m' : '')} style={{ gap: isMobile ? 10 : 20, maxWidth: 1280, margin: '0 auto', padding: isMobile ? '14px 14px 16px' : 0 }}>
+            <div className={'rp-root rp-col' + (isMobile ? ' rp-m' : '')} style={{ gap: isMobile ? 10 : 0, maxWidth: 1600, margin: '0 auto', padding: isMobile ? '14px 14px 16px' : 0 }}>
               {isMobile ? (
                 <>
-                  <div style={{ paddingBottom: 12, borderBottom: '0.5px solid var(--bg-surface)' }}>
+                  <div style={{ paddingBottom: 12, borderBottom: '1px solid var(--border-color)' }}>
                     <div style={{ fontSize: 11, color: 'var(--text-faint)', marginBottom: 3 }}>
                       Report · {account.name}
                     </div>
-                    <div className={D.kpis[0].cls} style={{ fontSize: 36, fontWeight: 500, lineHeight: 1, marginBottom: 5 }}>
+                    <div className={'rp-mono ' + D.kpis[0].cls} style={{ fontSize: 36, fontWeight: 500, lineHeight: 1, letterSpacing: '-.04em', marginBottom: 5 }}>
                       {D.s.n ? D.kpis[0].value : '$0'}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -658,51 +676,53 @@ export default function Report() {
                     </div>
                   </div>
                   <div className="rp-fl rp-noprint" style={{ gap: 8, flexWrap: 'nowrap' }}>
-                    <select className="rp-sel" style={{ flex: 1, minWidth: 0, maxWidth: 'none' }} aria-label="Period" value={period} onChange={e => setPeriod(e.target.value)}>
+                    <select className="rp-sel" style={{ flex: 1, minWidth: 0 }} aria-label="Period" value={period} onChange={e => setPeriod(e.target.value)}>
                       {PERIODS.map(p => <option key={p.v} value={p.v}>{p.l}</option>)}
                     </select>
                     <button className="rp-btn" disabled={!n} onClick={() => setPrinting(true)}>Print / PDF</button>
                   </div>
                 </>
               ) : (
-              <div className="rp-fl" style={{ gap: 16, alignItems: 'flex-end', justifyContent: 'space-between' }}>
-                <div className="rp-col" style={{ gap: 6, minWidth: 0 }}>
-                  <span className="rp-lbl" style={{ color: 'var(--brand)' }}>Report</span>
-                  <h1 style={{ margin: 0, fontSize: isMobile ? 22 : 30, fontWeight: 800, letterSpacing: '-.02em', overflowWrap: 'anywhere' }}>{account.name}</h1>
-                  <span className="rp-sub">
-                    {[account.firm_name, account.type === 'personal' ? 'Personal' : account.phase ? String(account.phase).replace('_', ' ') : null, money(parseFloat(account.account_size) || 0) + ' account'].filter(Boolean).join(' · ')}
-                    {D.s.n ? ' · ' + D.s.firstDate + ' – ' + D.s.lastDate : ''}
-                  </span>
-                </div>
-                <div className="rp-fl rp-noprint" style={{ gap: 10, alignItems: 'flex-end' }}>
-                  <label className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">Account</span>
-                    <select className="rp-sel" value={accId || ''} onChange={e => pickAccount({ id: e.target.value })}>
-                      {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                    </select></label>
-                  <label className="rp-col" style={{ gap: 4 }}><span className="rp-lbl">Period</span>
-                    <select className="rp-sel" value={period} onChange={e => setPeriod(e.target.value)}>
-                      {PERIODS.map(p => <option key={p.v} value={p.v}>{p.l}</option>)}
-                    </select></label>
-                  <button className="rp-btn" disabled={!n} onClick={() => setPrinting(true)}>Print / Save PDF</button>
-                </div>
-              </div>
+                <header className="rp-top">
+                  <div className="rp-col" style={{ minWidth: 0 }}>
+                    <span className="rp-eyebrow">Report / Account performance</span>
+                    <h1 className="rp-title">{account.name}</h1>
+                    <span className="rp-sub">
+                      {[account.firm_name, account.type === 'personal' ? 'Personal' : account.phase ? String(account.phase).replace('_', ' ') : null].filter(Boolean).join(' · ')}
+                      {D.s.n ? ' · ' + D.s.firstDate + ' — ' + D.s.lastDate : ''}
+                    </span>
+                  </div>
+                  <div className="rp-controls rp-noprint">
+                    <label className="rp-control"><span className="rp-lbl">Account</span>
+                      <select className="rp-sel" aria-label="Report account" value={accId || ''} onChange={e => pickAccount({ id: e.target.value })}>
+                        {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                      </select></label>
+                    <label className="rp-control rp-period"><span className="rp-lbl">Period</span>
+                      <select className="rp-sel" aria-label="Report period" value={period} onChange={e => setPeriod(e.target.value)}>
+                        {PERIODS.map(p => <option key={p.v} value={p.v}>{p.l}</option>)}
+                      </select></label>
+                    <button className="rp-btn" disabled={!n} onClick={() => setPrinting(true)}>Print / Save PDF</button>
+                  </div>
+                </header>
               )}
 
-              <div className="rp-fl rp-noprint rp-tabs" style={{ gap: 24, borderBottom: '0.5px solid var(--border-color)', flexWrap: 'nowrap' }}>
-                <button className={'rp-tab ' + (tab === 'overview' ? 'on' : '')} onClick={() => setTab('overview')}>Overview</button>
-                <button className={'rp-tab ' + (tab === 'trades' ? 'on' : '')} onClick={() => setTab('trades')}>Trades ({n})</button>
-              </div>
+              <nav className="rp-tabs rp-noprint" aria-label="Report sections">
+                <button className={'rp-tab ' + (tab === 'overview' ? 'on' : '')} aria-current={tab === 'overview' ? 'page' : undefined} onClick={() => setTab('overview')}>Overview</button>
+                <button className={'rp-tab ' + (tab === 'trades' ? 'on' : '')} aria-current={tab === 'trades' ? 'page' : undefined} onClick={() => setTab('trades')}>Trade journal <span className="rp-mono rp-sub">{n}</span></button>
+              </nav>
 
               {n === 0 ? (
-                <div className="rp-card" style={{ textAlign: 'center', padding: '48px 20px' }}>
-                  <div className="rp-sub">{D.skipped > 0 ? 'No trades with a saved result in this period.' : 'No trades in this period for this account.'}</div>
+                <div className="rp-content">
+                  <div className="rp-card" style={{ textAlign: 'center', padding: '48px 20px' }}>
+                    <div className="rp-sub">{D.skipped > 0 ? 'No trades with a saved result in this period.' : 'No trades in this period for this account.'}</div>
+                  </div>
                 </div>
               ) : (
                 <>
                   {showOverview && <Overview account={account} D={D} onOpen={openTrade} />}
                   {modalTrade && !printing && <TradeModal t={modalTrade} onClose={() => setModalTrade(null)} />}
                   {showTrades && (
-                    <div className="rp-col" style={{ gap: 20, alignItems: 'center' }}>
+                    <div className="rp-content" style={{ gap: 20, alignItems: 'center' }}>
                       {newestFirst.map((t, i) => <TradePage t={t} i={i} n={n} account={account} onGo={goTo} key={t.id || t.num} />)}
                     </div>
                   )}
@@ -717,74 +737,149 @@ export default function Report() {
 }
 
 const REPORT_CSS = `
-.rp-root{font-family:var(--font-sans);color:var(--text-primary)}
-.rp-card{background:var(--bg-surface);border:0.5px solid var(--border-color);border-radius:14px;padding:20px;min-width:0}
-.rp-lbl{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
-.rp-mono{font-family:var(--font-mono)}
-.rp-h2{margin:0;font-size:15px;font-weight:700;color:var(--text-primary)}
-.rp-sub{font-size:12px;color:var(--text-muted)}
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+.rp-root,.rp-root *{box-sizing:border-box}
+.rp-root{font-family:'Space Grotesk',var(--font-sans),system-ui,sans-serif;color:var(--text-primary);-webkit-font-smoothing:antialiased}
+.rp-mono{font-family:'IBM Plex Mono',var(--font-mono),ui-monospace,monospace}
 .rp-pos{color:var(--brand)}.rp-neg{color:var(--red)}.rp-flat{color:var(--text-soft)}
-.rp-pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px}
-.rp-btn{font:inherit;font-size:13px;font-weight:600;color:var(--text-secondary);background:var(--bg-surface-2);border:0.5px solid var(--border-color-2);border-radius:10px;padding:0 16px;min-height:44px;cursor:pointer}
-.rp-btn:hover{border-color:var(--border-hover)}.rp-btn:disabled{opacity:.4;cursor:default}
-.rp-btn.on{background:var(--green-bg);border-color:var(--brand);color:var(--brand)}
-.rp-sel{font:inherit;font-size:13px;font-weight:600;color:var(--text-primary);background:var(--bg-surface-2);border:0.5px solid var(--border-color-2);border-radius:10px;padding:0 12px;min-height:44px;max-width:240px}
-.rp-row{display:grid;grid-template-columns:minmax(90px,1.3fr) .6fr .8fr .9fr 1fr minmax(80px,1.4fr);gap:10px;align-items:center;padding:9px 0;border-top:0.5px solid var(--border-color);font-size:13px;color:var(--text-secondary)}
-.rp-row.rp-hd{border-top:0;font-size:11px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
-.rp-trow{display:grid;grid-template-columns:44px 96px minmax(80px,1fr) 64px 80px 70px 90px;gap:10px;align-items:center;padding:0 12px;min-height:44px;border:0;border-top:0.5px solid var(--border-color);font-size:13px;color:var(--text-secondary);background:transparent;width:100%;text-align:left;cursor:pointer;font-family:inherit}
-.rp-trow:hover{background:var(--bg-hover)}
-.rp-trow.rp-hd{cursor:default;font-size:11px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;border-top:0}
-.rp-trow.rp-hd:hover{background:transparent}
-.rp-kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:0.5px solid var(--border-color);font-size:13px}
-.rp-kv span:first-child{color:var(--text-muted)}
-.rp-kv span:last-child{color:var(--text-primary);font-family:var(--font-mono)}
-.rp-kv span.rp-pos{color:var(--brand)}.rp-kv span.rp-neg{color:var(--red)}.rp-kv span.rp-flat{color:var(--text-soft)}
-.rp-chip{font-family:var(--font-mono);font-size:11px;font-weight:600;min-width:36px;height:36px;border-radius:8px;border:0.5px solid var(--border-color-2);background:var(--bg-surface);color:var(--text-secondary);cursor:pointer;flex:0 0 auto}
-.rp-chip.win{background:var(--green-bg);color:var(--brand);border-color:var(--green-bg-2)}
-.rp-chip.loss{background:var(--red-bg);color:var(--red);border-color:var(--red-bg-2)}
-.rp-sheetwrap{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;scroll-margin-top:16px}
-.rp-sheet{display:flex;flex-direction:column;width:100%;max-width:794px;aspect-ratio:210/297;background:var(--bg-surface);border:0.5px solid var(--border-color);border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:clamp(16px,5vw,44px)}
-.rp-sheet .rp-cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
-.rp-shot{flex:1;min-height:180px;display:flex;align-items:center;justify-content:center;background:var(--bg-page);border:0.5px solid var(--border-color);border-radius:8px;overflow:hidden}
-.rp-shot img{max-width:100%;max-height:100%;object-fit:contain;display:block}
-.rp-tab{font:inherit;font-size:14px;font-weight:600;background:transparent;border:0;border-bottom:2px solid transparent;color:var(--text-muted);padding:0 4px;min-height:44px;cursor:pointer}
+.rp-col{display:flex;flex-direction:column}.rp-fl{display:flex;flex-wrap:wrap}
+.rp-card{background:var(--bg-surface);border:1px solid var(--border-color);border-radius:8px;padding:20px;min-width:0}
+.rp-panel{padding:16px}
+.rp-lbl{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--text-muted)}
+.rp-sub{font-size:12px;line-height:1.6;color:var(--text-muted)}
+.rp-h2{margin:0;font-size:16px;line-height:1.2;font-weight:700;color:var(--text-primary)}
+.rp-ph{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:12px}
+.rp-btn{font:inherit;min-height:42px;padding:0 16px;border:1px solid var(--border-color-2);border-radius:10px;background:var(--bg-surface-2);color:var(--text-secondary);font-size:12px;font-weight:700;cursor:pointer;transition:background .2s,border-color .2s,color .2s,transform .2s}
+.rp-btn:hover{border-color:var(--text-muted);color:var(--text-primary);transform:translateY(-1px)}
+.rp-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.rp-sel{font:inherit;width:100%;min-height:42px;padding:0 34px 0 12px;border:1px solid var(--border-color-2);border-radius:10px;background:var(--bg-surface-2);color:var(--text-primary);font-size:12px;font-weight:600;cursor:pointer}
+.rp-btn:focus-visible,.rp-sel:focus-visible,.rp-tab:focus-visible,.rp-trow:focus-visible,.rp-x:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+
+/* Header + tabs */
+.rp-top{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding-bottom:16px}
+.rp-eyebrow{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--brand)}
+.rp-title{margin:5px 0 4px;font-size:30px;font-weight:600;letter-spacing:-.04em;line-height:1.1;overflow-wrap:anywhere}
+.rp-controls{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.rp-control{display:flex;flex-direction:column;gap:6px;min-width:155px}
+.rp-control.rp-period{min-width:125px}
+.rp-tabs{display:flex;gap:26px;border-bottom:1px solid var(--border-color)}
+.rp-tab{font:inherit;min-height:48px;padding:0 2px;border:0;border-bottom:2px solid transparent;background:none;color:var(--text-muted);font-size:13px;font-weight:700;cursor:pointer}
+.rp-tab:hover{color:var(--text-primary)}
 .rp-tab.on{color:var(--text-primary);border-bottom-color:var(--brand)}
-.rp-bar{height:8px;background:var(--bg-surface-2);border-radius:99px;overflow:hidden}
-.rp-bar>div{height:8px;border-radius:99px}
-.rp-grid{display:grid;gap:12px}
-.rp-col{display:flex;flex-direction:column}
-.rp-fl{display:flex;flex-wrap:wrap}
+.rp-content{display:flex;flex-direction:column;gap:14px;padding-top:16px}
+
+/* Summary strip */
+.rp-strip{display:grid;grid-template-columns:repeat(6,1fr);border:1px solid var(--border-color);border-radius:6px;overflow:hidden}
+.rp-strip-item{display:flex;flex-direction:column;gap:7px;padding:12px 14px;border-left:1px solid var(--border-color);min-width:0}
+.rp-strip-item:first-child{border-left:0}
+.rp-strip-v{font-size:11px;font-weight:600;color:var(--text-secondary);overflow-wrap:anywhere}
+.rp-dot{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px color-mix(in oklch,currentColor 12%,transparent)}
+
+/* Hero: equity + KPI grid */
+.rp-hero{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(320px,1fr);gap:14px}
+.rp-equity{padding:18px}
+.rp-chart{width:100%;display:block;overflow:visible}
+.rp-chart-grid{stroke:var(--border-color-2);stroke-dasharray:4 5}
+.rp-chart-line{fill:none;stroke:var(--brand);stroke-width:2.5;vector-effect:non-scaling-stroke}
+.rp-chart-area{fill:var(--brand);opacity:.1}
+.rp-dd-area{fill:var(--red);stroke:var(--red);stroke-width:1.5;fill-opacity:.25;vector-effect:non-scaling-stroke}
+.rp-note{display:flex;justify-content:space-between;gap:10px;margin:8px 0}
+.rp-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;border:1px solid var(--border-color);border-radius:7px;background:var(--border-color);overflow:hidden}
+.rp-kpi{display:flex;flex-direction:column;gap:5px;padding:12px 14px;background:var(--bg-surface);min-width:0}
+.rp-kpi-v{font-size:18px;font-weight:500;line-height:1.1;letter-spacing:-.04em}
+
+/* Rules + distribution */
+.rp-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px}
+.rp-rules{display:flex;flex-direction:column;gap:18px}
+.rp-rule{display:flex;flex-direction:column;gap:8px}
+.rp-rule-meta{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+.rp-rule-meta span:first-child{color:var(--text-secondary)}
+.rp-bar{height:6px;border-radius:99px;background:var(--bg-surface-2);overflow:hidden}
+.rp-bar>div{height:100%;border-radius:99px;background:var(--c)}
+.rp-dist{display:flex;align-items:flex-end;gap:10px;height:180px;padding-top:14px}
+.rp-dist-col{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;height:100%}
+.rp-dist-bar{width:100%;max-width:58px;border-radius:5px 5px 0 0;background:var(--c)}
+.rp-dist-n{font-size:11px}.rp-dist-l{font-size:11px;color:var(--text-muted)}
+
+/* Breakdowns, insights, trades list */
+.rp-bgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px}
+.rp-row{display:grid;grid-template-columns:minmax(80px,1.2fr) .55fr .65fr .75fr .9fr minmax(65px,1fr);gap:10px;align-items:center;min-height:36px;border-top:1px solid var(--border-color);font-size:11px;color:var(--text-secondary)}
+.rp-row.rp-hd{min-height:30px;border-top:0;font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted)}
+.rp-three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+.rp-kv{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--border-color);font-size:12px}
+.rp-kv span:first-child{color:var(--text-muted)}
+.rp-kv span:last-child{font-family:'IBM Plex Mono',var(--font-mono),monospace;color:var(--text-secondary);text-align:right}
+.rp-kv span.rp-pos{color:var(--brand)}.rp-kv span.rp-neg{color:var(--red)}.rp-kv span.rp-flat{color:var(--text-soft)}
+.rp-trades{padding:16px 10px 10px}
+.rp-table{overflow:auto;max-height:440px;border-radius:10px}
+.rp-trow{display:grid;grid-template-columns:44px 96px minmax(80px,1fr) 70px 80px 70px 96px;gap:10px;align-items:center;width:100%;min-width:650px;min-height:43px;padding:0 12px;border:0;border-top:1px solid var(--border-color);background:transparent;color:var(--text-secondary);font:inherit;font-size:12px;text-align:left}
+.rp-trow.rp-hd{position:sticky;top:0;z-index:2;min-height:34px;border-top:0;background:var(--bg-surface);color:var(--text-muted);font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+button.rp-trow{cursor:pointer}
+button.rp-trow:hover{background:var(--bg-surface-2)}
+
+/* Trade pages (A4), pop-up */
+.rp-thead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--border-color)}
+.rp-tnum{font-size:11px;color:var(--text-muted)}
+.rp-tpair{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.rp-badge{padding:5px 10px;border-radius:99px;background:var(--bg-surface-2);color:var(--text-secondary);font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.rp-badge.win{background:var(--green-bg);color:var(--brand)}
+.rp-badge.loss{background:var(--red-bg);color:var(--red)}
+.rp-big{font-size:32px;font-weight:500;letter-spacing:-.05em;line-height:1.1}
+.rp-x{flex:0 0 auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:var(--text-muted);font-size:28px;line-height:1;cursor:pointer}
+.rp-x:hover{color:var(--text-primary)}
+.rp-modal{width:100%;max-width:640px;max-height:92vh;overflow-y:auto;background:var(--bg-surface);border:1px solid var(--border-color);border-radius:8px;padding:clamp(14px,4vw,24px)}
 .rp-cols{row-gap:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));column-gap:24px}
+.rp-cols>div>.rp-lbl,.rp-modal .rp-cols>div>.rp-lbl{display:block;margin-bottom:8px}
+.rp-sheetwrap{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;scroll-margin-top:16px}
+.rp-sheet{display:flex;flex-direction:column;width:100%;max-width:794px;aspect-ratio:210/297;background:var(--bg-surface);border:1px solid var(--border-color);border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:clamp(16px,5vw,44px)}
+.rp-sheet .rp-cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.rp-shot{flex:1;min-height:180px;display:flex;align-items:center;justify-content:center;background:var(--bg-page);border:1px solid var(--border-color);border-radius:10px;overflow:hidden}
+.rp-shot-empty{border-style:dashed;border-color:var(--border-color-2)}
+.rp-shot img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+
+@media (max-width:1200px){
+  .rp-hero{grid-template-columns:1fr}
+  .rp-kpis{grid-template-columns:repeat(4,1fr)}
+  .rp-strip{grid-template-columns:repeat(3,1fr)}
+  .rp-strip-item:nth-child(4){border-left:0}
+  .rp-strip-item:nth-child(n+4){border-top:1px solid var(--border-color)}
+}
+
 @media print{
   :root,[data-theme]{--bg-page:#fff;--bg-surface:#fff;--bg-surface-2:#f1f1f3;--bg-hover:#f7f7f8;--border-color:#d0d0d4;--border-color-2:#c0c0c4;--text-primary:#0a0a0a;--text-secondary:#1c1c1e;--text-soft:#3a3a3c;--text-muted:#545458;--text-faint:#6e6e73;--brand:#0e7a50;--red:#c03535;--green-bg:#e7f6ee;--green-bg-2:#d7f0e3;--red-bg:#fdecec;--red-bg-2:#fbdada}
   body,html{background:#fff!important}
   .rp-noprint{display:none!important}
   .rp-main{margin-left:0!important;padding:0!important}
   @page{size:A4;margin:10mm}
-  .rp-sheetwrap{display:block;break-before:page;break-inside:avoid}
+  .rp-hero,.rp-bgrid{grid-template-columns:1fr!important}
+  .rp-kpis{grid-template-columns:repeat(4,1fr)!important}
+  .rp-content{display:block!important;padding-top:0!important}
+  .rp-content>*{margin-bottom:14px}
+  .rp-sheetwrap{display:block;break-before:page;break-inside:avoid;margin:0!important}
   .rp-sheet{max-width:none;width:100%;height:274mm;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;padding:0;overflow:hidden}
   .rp-card{break-inside:avoid}
 }
-/* Mobile: same look as the Dashboard — tight 14px gutters, 10px cards, 0.5px borders */
-.rp-m .rp-card{border-radius:10px;padding:14px}
-.rp-m .rp-grid{gap:8px}
-.rp-m .rp-strip{display:grid!important;grid-template-columns:1fr 1fr;gap:14px 12px!important;padding:14px!important}
-.rp-m .rp-kpis{grid-template-columns:repeat(2,1fr)!important}
-.rp-m .rp-kpis .rp-card{padding:12px!important;gap:6px!important}
-.rp-m .rp-kpi-v{font-size:18px!important}
+
+/* Mobile: same frame as the Dashboard (tight gutters, compact cards), Signal Terminal panels inside */
+.rp-m .rp-content{gap:10px;padding-top:6px}
+.rp-m .rp-card{padding:14px}
+.rp-m .rp-panel,.rp-m .rp-equity{padding:14px}
+.rp-m .rp-strip{grid-template-columns:1fr 1fr}
+.rp-m .rp-strip-item{border-left:0;border-top:1px solid var(--border-color)}
+.rp-m .rp-strip-item:nth-child(-n+2){border-top:0}
+.rp-m .rp-strip-item:nth-child(even){border-left:1px solid var(--border-color)}
+.rp-m .rp-kpis{grid-template-columns:repeat(2,1fr)}
 .rp-m .rp-eq{height:150px!important}
-.rp-m .rp-row{grid-template-columns:minmax(64px,1.3fr) .5fr .6fr .8fr 1fr;gap:6px;font-size:12px}
+.rp-m .rp-row{grid-template-columns:minmax(64px,1.3fr) .5fr .6fr .8fr 1fr;gap:6px}
 .rp-m .rp-row>:nth-child(6){display:none}
-.rp-m .rp-tlist{min-width:0!important}
-.rp-m .rp-trow{grid-template-columns:28px 52px minmax(56px,1fr) 54px 72px;gap:6px;padding:0 8px;font-size:12px}
+.rp-m .rp-trades{padding:14px 6px 6px}
+.rp-m .rp-trow{min-width:0;grid-template-columns:28px 52px minmax(56px,1fr) 54px 72px;gap:6px;padding:0 8px}
 .rp-m .rp-trow>:nth-child(4),.rp-m .rp-trow>:nth-child(5){display:none}
-.rp-m .rp-tabs{gap:0!important}
+.rp-m .rp-tabs{gap:0}
 .rp-m .rp-tab{flex:1}
 .rp-m .rp-sheetwrap{gap:8px}
-.rp-m .rp-sheet{border-radius:10px;box-shadow:none}
+.rp-m .rp-sheet{box-shadow:none}
 .rp-m .rp-nav .rp-btn{flex:1;min-width:0;padding:0 8px}
 .rp-m .rp-nav>span{flex:none}
-@media (max-width:520px){
-  .rp-trow{grid-template-columns:36px 70px minmax(70px,1fr) 56px 70px 60px 80px}
-}
+.rp-m .rp-big{font-size:28px}
 `
