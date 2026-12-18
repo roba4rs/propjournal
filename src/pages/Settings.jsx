@@ -3,6 +3,7 @@ import Sidebar from '../components/Sidebar'
 import { supabase } from '../supabaseClient'
 import { useSidebar } from '../SidebarContext'
 import PasskeySettings from '../components/PasskeySettings'
+import ShareAccountPanel from '../components/ShareAccountPanel'
 
 // ─── Toast ───────────────────────────────────────────────────────────────────
 function Toast({ message, type, onClose, mobile = false }) {
@@ -353,6 +354,8 @@ export default function Settings() {
 
   // Personal accounts
   const [personalAccounts, setPersonalAccounts] = useState([])
+  const [sharedPersonal, setSharedPersonal] = useState([]) // personal accounts other users shared with me (read-only)
+  const [sharingAccount, setSharingAccount] = useState(null)
   const [showAddAccount, setShowAddAccount] = useState(false)
   const [newAccountName, setNewAccountName] = useState('')
   const [newAccountSize, setNewAccountSize] = useState('')
@@ -394,6 +397,30 @@ export default function Settings() {
         .order('created_at', { ascending: true })
       if (accountError) throw accountError
       setPersonalAccounts(accountsData || [])
+
+      // Personal accounts shared with me (read-only). A failure here must never break Settings.
+      try {
+        const { data: shareRows, error: shErr } = await supabase
+          .from('account_shares').select('account_id').eq('shared_with_user_id', authUser.id)
+        if (shErr) throw shErr
+        const sharedIds = (shareRows || []).map(r => r.account_id)
+        if (sharedIds.length > 0) {
+          const { data: sAccs, error: saErr } = await supabase
+            .from('accounts').select('id, name, account_size')
+            .in('id', sharedIds).neq('user_id', authUser.id).eq('type', 'personal')
+            .order('created_at', { ascending: false })
+          if (saErr) throw saErr
+          const { data: owners } = await supabase.rpc('get_share_owners', { p_account_ids: sharedIds })
+          const byAcc = {}
+          ;(owners || []).forEach(o => { byAcc[o.account_id] = o })
+          setSharedPersonal((sAccs || []).map(a => ({ ...a, _ownerName: byAcc[a.id]?.name || byAcc[a.id]?.email || null })))
+        } else {
+          setSharedPersonal([])
+        }
+      } catch (sharedErr) {
+        console.error('Could not load shared personal accounts', sharedErr)
+        setSharedPersonal([])
+      }
     } catch (err) {
       console.error('Failed to load settings:', err)
     } finally {
@@ -869,14 +896,30 @@ export default function Settings() {
                     <div style={{ color: 'var(--text-soft)', fontFamily: 'DM Sans, sans-serif', fontSize: '13px', fontWeight: '500' }}>{acc.name}</div>
                     <div style={{ color: 'var(--text-faint)', fontFamily: 'DM Mono, monospace', fontSize: '11px', marginTop: '2px', marginBottom: '8px' }}>${Number(acc.account_size).toLocaleString()}</div>
                     <div style={{ display: 'flex', gap: '8px' }}>
-                      <button onClick={() => setEditModal(acc)} style={{ background: 'transparent', color: 'var(--blue)', border: '0.5px solid var(--blue-bg)', borderRadius: '8px', padding: '6px 12px', fontFamily: 'DM Sans, sans-serif', fontSize: '11px', width: '50%' }}>Edit</button>
-                      <button onClick={() => handleDeleteAccount(acc.id, acc.name)} disabled={deletingAccountId === acc.id} style={{ background: 'transparent', color: 'var(--red)', border: '0.5px solid var(--red-bg)', borderRadius: '8px', padding: '6px 12px', fontFamily: 'DM Sans, sans-serif', fontSize: '11px', width: '50%', opacity: deletingAccountId === acc.id ? 0.5 : 1 }}>
+                      <button onClick={() => setSharingAccount(acc)} title="Share (read-only)" style={{ background: 'transparent', color: 'var(--text-muted)', border: '0.5px solid var(--border-color-2)', borderRadius: '8px', padding: '6px 12px', fontFamily: 'DM Sans, sans-serif', fontSize: '11px', width: '33%' }}>Share</button>
+                      <button onClick={() => setEditModal(acc)} style={{ background: 'transparent', color: 'var(--blue)', border: '0.5px solid var(--blue-bg)', borderRadius: '8px', padding: '6px 12px', fontFamily: 'DM Sans, sans-serif', fontSize: '11px', width: '33%' }}>Edit</button>
+                      <button onClick={() => handleDeleteAccount(acc.id, acc.name)} disabled={deletingAccountId === acc.id} style={{ background: 'transparent', color: 'var(--red)', border: '0.5px solid var(--red-bg)', borderRadius: '8px', padding: '6px 12px', fontFamily: 'DM Sans, sans-serif', fontSize: '11px', width: '33%', opacity: deletingAccountId === acc.id ? 0.5 : 1 }}>
                         {deletingAccountId === acc.id ? 'Deleting...' : 'Delete'}
                       </button>
                     </div>
                   </div>
                 ))}
 
+                {sharedPersonal.length > 0 && (
+                  <div style={{ marginTop: personalAccounts.length > 0 ? '16px' : 0 }}>
+                    <div style={{ color: 'var(--text-muted)', fontFamily: 'DM Sans, sans-serif', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', margin: '0 0 6px' }}>Shared with me</div>
+                    {sharedPersonal.map((acc, i) => (
+                      <div key={acc.id} onClick={() => { window.location.href = '/dashboard?account=' + acc.id }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '10px 0', borderTop: '0.5px solid var(--border-color)', cursor: 'pointer' }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ color: 'var(--text-soft)', fontFamily: 'DM Sans, sans-serif', fontSize: '13px', fontWeight: '500', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{acc.name}</div>
+                          <div style={{ color: 'var(--text-faint)', fontFamily: 'DM Mono, monospace', fontSize: '11px', marginTop: '2px' }}>${Number(acc.account_size).toLocaleString()}</div>
+                        </div>
+                        <span title={'Shared by ' + (acc._ownerName || 'a user') + ' (read-only)'} style={{ background: 'var(--blue-bg)', border: '0.5px solid var(--border-color)', borderRadius: '20px', padding: '2px 8px', color: 'var(--blue)', fontFamily: 'Inter, sans-serif', fontSize: '11px', fontWeight: '500', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '55%' }}>From {acc._ownerName || 'a user'}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                
                 {showAddAccount && (
                   <div style={{ paddingTop: '14px' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -1176,6 +1219,19 @@ export default function Settings() {
                     {acc.is_hidden ? 'Hidden' : 'Hide'}
                   </button>
                   <button
+                    onClick={() => setSharingAccount(acc)}
+                    title="Share (read-only)"
+                    style={{
+                      background: 'transparent', color: 'var(--text-muted)',
+                      border: '0.5px solid var(--border-color-2)', borderRadius: '8px',
+                      padding: '6px 12px', fontFamily: 'DM Sans, sans-serif',
+                      fontSize: '11px', cursor: 'pointer',
+                      width: isMobile ? '33%' : 'auto',
+                    }}
+                  >
+                    Share
+                  </button>
+                  <button
                     onClick={() => setEditModal(acc)}
                     style={{
                       background: 'transparent', color: 'var(--blue)',
@@ -1205,6 +1261,21 @@ export default function Settings() {
               </div>
             ))}
 
+            {sharedPersonal.length > 0 && (
+              <div style={{ marginTop: personalAccounts.length > 0 ? '16px' : 0 }}>
+                <div style={{ color: 'var(--text-muted)', fontFamily: 'DM Sans, sans-serif', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', margin: '0 0 6px' }}>Shared with me</div>
+                {sharedPersonal.map((acc, i) => (
+                  <div key={acc.id} onClick={() => { window.location.href = '/dashboard?account=' + acc.id }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '10px 0', borderTop: '0.5px solid var(--border-color)', cursor: 'pointer' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ color: 'var(--text-soft)', fontFamily: 'DM Sans, sans-serif', fontSize: '13px', fontWeight: '500', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{acc.name}</div>
+                      <div style={{ color: 'var(--text-faint)', fontFamily: 'DM Mono, monospace', fontSize: '11px', marginTop: '2px' }}>${Number(acc.account_size).toLocaleString()}</div>
+                    </div>
+                    <span title={'Shared by ' + (acc._ownerName || 'a user') + ' (read-only)'} style={{ background: 'var(--blue-bg)', border: '0.5px solid var(--border-color)', borderRadius: '20px', padding: '2px 8px', color: 'var(--blue)', fontFamily: 'Inter, sans-serif', fontSize: '11px', fontWeight: '500', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '55%' }}>From {acc._ownerName || 'a user'}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            
             {showAddAccount && (
               <div style={{ paddingTop: '14px' }}>
                 <div style={{
@@ -1480,6 +1551,9 @@ export default function Settings() {
       </main>
 
       {/* ── Edit Account Modal ── */}
+      {sharingAccount && (
+        <ShareAccountPanel account={sharingAccount} onClose={() => setSharingAccount(null)} />
+      )}
       {editModal && (
         <EditAccountModal
           account={editModal}

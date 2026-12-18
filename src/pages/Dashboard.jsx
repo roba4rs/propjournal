@@ -818,7 +818,7 @@ export default function Dashboard() {
         <Sidebar
           mobileTopBarRight={
             readOnly ? (
-              <SharedViewBadge account={sharedAccount} compact onBack={() => navigate('/challenges')} />
+              <SharedViewBadge account={sharedAccount} compact onBack={() => navigate(sharedAccount.type === 'personal' ? '/settings?section=personal-accounts' : '/challenges')} />
             ) : (
             <AccountSwitcher
               mobile
@@ -929,7 +929,7 @@ export default function Dashboard() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <DateRangePicker dateRange={dateRange} onChange={setDateRange} />
               {readOnly ? (
-                <SharedViewBadge account={sharedAccount} onBack={() => navigate('/challenges')} />
+                <SharedViewBadge account={sharedAccount} onBack={() => navigate(sharedAccount.type === 'personal' ? '/settings?section=personal-accounts' : '/challenges')} />
               ) : (
               <AccountSwitcher
                 onSwitch={(acc) => {
