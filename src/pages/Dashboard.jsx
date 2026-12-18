@@ -475,17 +475,13 @@ function TradeDetailModal({ trade, onClose, isMobile, onResolve, siblings = [], 
       <>
         <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1000, backdropFilter: 'blur(2px)' }} />
         <div style={{
-          position: 'fixed', bottom: 0, left: 0, right: 0,
-          background: 'var(--bg-surface)', borderRadius: '16px 16px 0 0',
-          zIndex: 1001, maxHeight: '85vh', display: 'flex', flexDirection: 'column',
-          border: '0.5px solid var(--border-color)',
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          background: 'var(--bg-surface)',
+          zIndex: 1001, display: 'flex', flexDirection: 'column',
+          paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)',
         }}>
-          {/* Handle */}
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0 6px' }}>
-            <div style={{ width: '32px', height: '3px', background: 'var(--text-faint-2)', borderRadius: '2px' }} />
-          </div>
           {/* Header */}
-          <div style={{ padding: '0 16px 12px', borderBottom: '0.5px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ padding: '14px 16px 12px', borderBottom: '0.5px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontFamily: 'Inter, sans-serif', fontSize: '17px', fontWeight: '700', color: 'var(--text-primary)' }}>{trade.pair}</span>
               {dirBadgeModal(trade.direction)}
@@ -499,7 +495,7 @@ function TradeDetailModal({ trade, onClose, isMobile, onResolve, siblings = [], 
           {dots}
           {slideStyle}
           {/* Body */}
-          <div key={trade.id} {...swipe} style={{ overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', animation: multi ? 'pjSlideIn 0.2s ease' : undefined, touchAction: 'pan-y' }}>
+          <div key={trade.id} {...swipe} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', animation: multi ? 'pjSlideIn 0.2s ease' : undefined, touchAction: 'pan-y' }}>
             {resolveSection}
             {/* Stats row */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -527,7 +523,7 @@ function TradeDetailModal({ trade, onClose, isMobile, onResolve, siblings = [], 
             {/* Screenshot */}
             {trade.screenshot_url && (
               <div style={{ borderRadius: '8px', overflow: 'hidden', border: '0.5px solid var(--border-color)' }}>
-                <img src={trade.screenshot_url} alt="Chart" style={{ width: '100%', display: 'block', maxHeight: '220px', objectFit: 'contain', background: 'var(--bg-page)' }} />
+                <img src={trade.screenshot_url} alt="Chart" style={{ width: '100%', display: 'block', maxHeight: '60vh', objectFit: 'contain', background: 'var(--bg-page)' }} />
               </div>
             )}
             {/* Notes */}
@@ -549,7 +545,7 @@ function TradeDetailModal({ trade, onClose, isMobile, onResolve, siblings = [], 
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 1000, backdropFilter: 'blur(2px)' }} />
       <div style={{
         position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-        width: 'min(820px, 92vw)', maxHeight: '88vh',
+        width: '96vw', height: '94vh',
         background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)',
         borderRadius: '16px', zIndex: 1001, display: 'flex', flexDirection: 'column', overflowY: 'auto',
       }}>
@@ -605,7 +601,7 @@ function TradeDetailModal({ trade, onClose, isMobile, onResolve, siblings = [], 
             <div>
               <div style={{ fontSize: '10px', fontFamily: 'JetBrains Mono, monospace', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '12px' }}>Chart Screenshot</div>
               <div style={{ borderRadius: '10px', overflow: 'hidden', border: '0.5px solid var(--border-color)', background: 'var(--bg-surface)' }}>
-                <img src={trade.screenshot_url} alt="Trade chart" style={{ width: '100%', display: 'block', maxHeight: '460px', objectFit: 'contain', background: 'var(--bg-page)' }} />
+                <img src={trade.screenshot_url} alt="Trade chart" style={{ width: '100%', display: 'block', maxHeight: '70vh', objectFit: 'contain', background: 'var(--bg-page)' }} />
               </div>
             </div>
           )}
