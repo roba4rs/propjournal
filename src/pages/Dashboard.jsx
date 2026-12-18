@@ -381,9 +381,42 @@ function resolvedPnl(trade, newOutcome) {
 }
 
 // ─── Trade Detail Modal ───────────────────────────────────────────────────────
-function TradeDetailModal({ trade, onClose, isMobile, onResolve }) {
+function TradeDetailModal({ trade, onClose, isMobile, onResolve, siblings = [], onNavigate }) {
   const [resolving, setResolving] = useState(false)
   if (!trade) return null
+
+  // Several trades on the same calendar day: Prev / Next at the top right, swipe on mobile
+  const idx = siblings.findIndex(t => t.id === trade.id)
+  const multi = siblings.length > 1 && idx >= 0
+  const go = (d) => { const n = siblings[idx + d]; if (n && onNavigate) onNavigate(n) }
+  const navBtn = (disabled) => ({
+    background: 'var(--bg-surface-2)', border: '0.5px solid var(--border-color-2)', color: disabled ? 'var(--text-faint-2)' : 'var(--text-secondary)',
+    borderRadius: '8px', padding: isMobile ? '6px 10px' : '6px 12px', fontFamily: 'JetBrains Mono, monospace', fontSize: '11px', fontWeight: 600,
+    cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.45 : 1,
+  })
+  const navEl = multi && (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+      <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px', color: 'var(--text-faint)', marginRight: '2px' }}>{idx + 1}/{siblings.length}</span>
+      <button aria-label="Previous trade" disabled={idx === 0} onClick={() => go(-1)} style={navBtn(idx === 0)}>‹</button>
+      <button aria-label="Next trade" disabled={idx === siblings.length - 1} onClick={() => go(1)} style={navBtn(idx === siblings.length - 1)}>Next ›</button>
+    </div>
+  )
+  const swipe = multi ? {
+    onTouchStart: e => { e.currentTarget.dataset.sx = e.touches[0].clientX; e.currentTarget.dataset.sy = e.touches[0].clientY },
+    onTouchEnd: e => {
+      const dx = e.changedTouches[0].clientX - parseFloat(e.currentTarget.dataset.sx || 0)
+      const dy = e.changedTouches[0].clientY - parseFloat(e.currentTarget.dataset.sy || 0)
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1)
+    },
+  } : {}
+  const dots = multi && isMobile && (
+    <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', padding: '10px 0 0' }}>
+      {siblings.map((t, k) => (
+        <span key={t.id} style={{ width: k === idx ? '16px' : '6px', height: '6px', borderRadius: '3px', background: k === idx ? 'var(--brand)' : 'var(--border-color-2)', transition: 'width 0.2s' }} />
+      ))}
+    </div>
+  )
+  const slideStyle = <style>{'@keyframes pjSlideIn{from{opacity:.3;transform:translateX(28px)}to{opacity:1;transform:none}}'}</style>
 
   const pnlVal = trade.pnl != null ? parseFloat(trade.pnl) : null
   const isOpen = trade.outcome === 'in_progress'
@@ -458,10 +491,15 @@ function TradeDetailModal({ trade, onClose, isMobile, onResolve }) {
               {dirBadgeModal(trade.direction)}
               {outcomeBadgeModal(trade.outcome)}
             </div>
-            <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', fontSize: '22px', lineHeight: 1 }}>×</button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {navEl}
+              <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', fontSize: '22px', lineHeight: 1 }}>×</button>
+            </div>
           </div>
+          {dots}
+          {slideStyle}
           {/* Body */}
-          <div style={{ overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div key={trade.id} {...swipe} style={{ overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', animation: multi ? 'pjSlideIn 0.2s ease' : undefined, touchAction: 'pan-y' }}>
             {resolveSection}
             {/* Stats row */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -527,10 +565,14 @@ function TradeDetailModal({ trade, onClose, isMobile, onResolve }) {
             {outcomeBadgeModal(trade.outcome)}
             <span style={{ fontSize: '12px', fontFamily: 'JetBrains Mono, monospace', color: 'var(--text-faint)' }}>{trade.date}</span>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', fontSize: '24px', lineHeight: 1, padding: '2px 4px' }}>×</button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {navEl}
+            <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', fontSize: '24px', lineHeight: 1, padding: '2px 4px' }}>×</button>
+          </div>
         </div>
+        {slideStyle}
         {/* Body */}
-        <div style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div key={trade.id} style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '24px', animation: multi ? 'pjSlideIn 0.2s ease' : undefined }}>
           {resolveSection}
           {/* Stats strip */}
           <div style={{ display: 'flex', gap: '1px', background: 'var(--border-color)', borderRadius: '10px', overflow: 'hidden', border: '0.5px solid var(--border-color)' }}>
@@ -579,113 +621,6 @@ function TradeDetailModal({ trade, onClose, isMobile, onResolve }) {
     </>
   )
 }
-
-// ─── Day Trades Modal ─────────────────────────────────────────────────────────
-function DayTradesModal({ date, trades, onClose, onSelectTrade, isMobile }) {
-  if (!date) return null
-  const dayTrades = trades.filter(t => t.date === date)
-  const dayPnl = dayTrades.reduce((s, t) => s + (parseFloat(t.pnl) || 0), 0)
-  const formattedDate = new Date(date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
-
-  const outcomeMap = {
-    win:         { label: 'WIN',     bg: 'var(--green-bg)', color: 'var(--brand)', border: 'var(--green-bg-2)' },
-    loss:        { label: 'LOSS',    bg: 'var(--red-bg-2)', color: 'var(--red)', border: 'var(--red-bg)' },
-    be:          { label: 'BE',      bg: 'var(--amber-bg-2)', color: 'var(--amber)', border: 'var(--amber-bg)' },
-    in_progress: { label: 'IN PROG', bg: 'var(--blue-bg-2)', color: 'var(--blue)', border: 'var(--blue-bg)' },
-  }
-
-  const rows = dayTrades.map(t => {
-    const pnlVal = t.pnl != null ? parseFloat(t.pnl) : null
-    const ob = outcomeMap[t.outcome]
-    const isLong = t.direction === 'long'
-    return (
-      <div key={t.id}
-        onClick={() => onSelectTrade(t)}
-        style={{
-          display: 'flex', alignItems: 'center', gap: '12px',
-          padding: isMobile ? '10px 16px' : '12px 24px',
-          borderBottom: '0.5px solid var(--border-color)',
-          cursor: 'pointer', transition: 'background 0.1s',
-        }}
-        onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-surface)'}
-        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-      >
-        <div style={{ flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '3px' }}>
-            <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: isMobile ? '13px' : '14px', fontWeight: '500', color: 'var(--text-secondary)' }}>{t.pair}</span>
-            {ob && <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '3px', background: ob.bg, color: ob.color, border: `0.5px solid ${ob.border}`, fontFamily: 'JetBrains Mono, monospace', textTransform: 'uppercase' }}>{ob.label}</span>}
-            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '3px', background: isLong ? 'var(--green-bg)' : 'var(--red-bg-2)', color: isLong ? 'var(--brand)' : 'var(--red)', border: `0.5px solid ${isLong ? 'var(--green-bg-2)' : 'var(--red-bg)'}`, fontFamily: 'JetBrains Mono, monospace', textTransform: 'uppercase' }}>{isLong ? 'BUY' : 'SELL'}</span>
-          </div>
-          <div style={{ fontSize: '10px', color: 'var(--text-faint)', fontFamily: 'JetBrains Mono, monospace' }}>{sessionLabel(t.session)}{t.rr ? ` · ${t.rr}R` : ''}</div>
-        </div>
-        <div style={{ textAlign: 'right', flexShrink: 0 }}>
-          <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '14px', fontWeight: '500', color: pnlColorModal(pnlVal) }}>
-            {pnlVal != null ? `${pnlVal >= 0 ? '+' : ''}$${trunc2(Math.abs(pnlVal)).toFixed(2)}` : '—'}
-          </div>
-        </div>
-        <span style={{ color: 'var(--text-faint-2)', fontSize: '14px', flexShrink: 0 }}>›</span>
-      </div>
-    )
-  })
-
-  if (isMobile) {
-    return (
-      <>
-        <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1000, backdropFilter: 'blur(2px)' }} />
-        <div style={{
-          position: 'fixed', bottom: 0, left: 0, right: 0,
-          background: 'var(--bg-surface)', borderRadius: '16px 16px 0 0',
-          zIndex: 1001, maxHeight: '75vh', display: 'flex', flexDirection: 'column',
-          border: '0.5px solid var(--border-color)',
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0 6px' }}>
-            <div style={{ width: '32px', height: '3px', background: 'var(--text-faint-2)', borderRadius: '2px' }} />
-          </div>
-          <div style={{ padding: '0 16px 12px', borderBottom: '0.5px solid var(--border-color)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-            <div>
-              <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '14px', fontWeight: '600', color: 'var(--text-secondary)' }}>{formattedDate}</div>
-              <div style={{ fontSize: '11px', fontFamily: 'JetBrains Mono, monospace', marginTop: '3px', color: 'var(--text-faint)' }}>
-                {dayTrades.length} trade{dayTrades.length !== 1 ? 's' : ''} ·{' '}
-                <span style={{ color: pnlColorModal(dayPnl) }}>{dayPnl >= 0 ? '+' : ''}${trunc2(Math.abs(dayPnl)).toFixed(2)}</span>
-              </div>
-            </div>
-            <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', fontSize: '22px', lineHeight: 1 }}>×</button>
-          </div>
-          <div style={{ overflowY: 'auto' }}>{rows}</div>
-        </div>
-      </>
-    )
-  }
-
-  return (
-    <>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 1000, backdropFilter: 'blur(2px)' }} />
-      <div style={{
-        position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-        width: 'min(540px, 92vw)', maxHeight: '80vh',
-        background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)',
-        borderRadius: '16px', zIndex: 1001, display: 'flex', flexDirection: 'column', overflowY: 'auto',
-      }}>
-        <div style={{
-          padding: '24px 28px 18px', borderBottom: '0.5px solid var(--border-color)',
-          display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
-          position: 'sticky', top: 0, background: 'var(--bg-surface)', zIndex: 1,
-        }}>
-          <div>
-            <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '17px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '4px' }}>{formattedDate}</div>
-            <div style={{ fontSize: '12px', fontFamily: 'JetBrains Mono, monospace', color: 'var(--text-faint)' }}>
-              {dayTrades.length} trade{dayTrades.length !== 1 ? 's' : ''} ·{' '}
-              <span style={{ color: pnlColorModal(dayPnl) }}>{dayPnl >= 0 ? '+' : ''}${trunc2(Math.abs(dayPnl)).toFixed(2)}</span>
-            </div>
-          </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', fontSize: '24px', lineHeight: 1 }}>×</button>
-        </div>
-        <div>{rows}</div>
-      </div>
-    </>
-  )
-}
-
 
 // Shown instead of the account switcher when viewing an account that was shared with me (read-only)
 function SharedViewBadge({ account, onBack, compact = false }) {
@@ -783,7 +718,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(false)
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768)
   const [detailTrade, setDetailTrade] = useState(null)
-  const [dayModal, setDayModal] = useState(null)
+  const [detailSiblings, setDetailSiblings] = useState([])
   const [userName, setUserName] = useState('')
   const [dateRange, setDateRange] = useState({ start: null, end: null })
   useEffect(() => {
@@ -861,11 +796,22 @@ export default function Dashboard() {
 
       setTrades(prev => prev.map(t => (t.id === trade.id ? updated : t)))
       setDetailTrade(updated)
+      setDetailSiblings(prev => prev.map(t => (t.id === trade.id ? updated : t)))
     } catch (err) {
       console.error('Failed to resolve trade:', err)
       alert('Could not save the trade outcome. Please try again.')
     }
   }
+
+  // Calendar day click opens the trade straight away (Prev/Next if the day has several)
+  const openDay = (list, date) => {
+    const dayTrades = list.filter(t => t.date === date)
+    if (!dayTrades.length) return
+    setDetailSiblings(dayTrades)
+    setDetailTrade(dayTrades[0])
+  }
+  const openSingle = (t) => { setDetailSiblings([]); setDetailTrade(t) }
+  const closeDetail = () => { setDetailTrade(null); setDetailSiblings([]) }
 
   // ─── MOBILE LAYOUT ───────────────────────────────────────────────────────────
   if (isMobile) {
@@ -940,27 +886,20 @@ export default function Dashboard() {
             <StreakCard trades={trades} mobile />
           </div>
           <div style={{ margin: '8px 14px 0', background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)', borderRadius: '10px' }}>
-            <CalendarPnL trades={trades} account={viewAccount} mobile onDayClick={date => setDayModal(date)} />
+            <CalendarPnL trades={trades} account={viewAccount} mobile onDayClick={date => openDay(trades, date)} />
           </div>
           <div style={{ margin: '8px 14px 16px', background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)', borderRadius: '10px' }}>
-            <RecentTrades trades={trades} loading={loading} mobile onTradeClick={t => setDetailTrade(t)} />
+            <RecentTrades trades={trades} loading={loading} mobile onTradeClick={openSingle} />
           </div>
         </main>
 
-        {dayModal && (
-          <DayTradesModal
-            date={dayModal}
-            trades={trades}
-            isMobile
-            onClose={() => setDayModal(null)}
-            onSelectTrade={t => { setDayModal(null); setDetailTrade(t) }}
-          />
-        )}
         {detailTrade && (
           <TradeDetailModal
             trade={detailTrade}
             isMobile
-            onClose={() => setDetailTrade(null)}
+            onClose={closeDetail}
+            siblings={detailSiblings}
+            onNavigate={setDetailTrade}
             onResolve={readOnly ? null : handleResolveTrade}
           />
         )}
@@ -1085,26 +1024,20 @@ export default function Dashboard() {
         </div>
         <div style={{ display: 'flex', gap: '20px', alignItems: 'stretch', marginBottom: '24px' }}>
           <div style={{ flex: '0 0 65%', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <CalendarPnL trades={filteredTrades} account={viewAccount} onDayClick={date => setDayModal(date)} />
+            <CalendarPnL trades={filteredTrades} account={viewAccount} onDayClick={date => openDay(filteredTrades, date)} />
           </div>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <RecentTrades trades={filteredTrades} loading={loading} onTradeClick={t => setDetailTrade(t)} />
+            <RecentTrades trades={filteredTrades} loading={loading} onTradeClick={openSingle} />
           </div>
         </div>
       </main>
 
-      {dayModal && (
-        <DayTradesModal
-          date={dayModal}
-          trades={trades}
-          onClose={() => setDayModal(null)}
-          onSelectTrade={t => { setDayModal(null); setDetailTrade(t) }}
-        />
-      )}
       {detailTrade && (
         <TradeDetailModal
           trade={detailTrade}
-          onClose={() => setDetailTrade(null)}
+          onClose={closeDetail}
+          siblings={detailSiblings}
+          onNavigate={setDetailTrade}
           onResolve={readOnly ? null : handleResolveTrade}
         />
       )}
