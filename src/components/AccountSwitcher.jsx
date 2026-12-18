@@ -9,6 +9,7 @@ export default function AccountSwitcher({
   defaultAccountId = null,
 }) {
   const [accounts, setAccounts] = useState([])
+  const [shared, setShared] = useState([]) // personal accounts shared with me (read-only)
   const [active, setActive] = useState(null)
   const [open, setOpen] = useState(false)
   const dropdownRef = useRef(null)
@@ -34,6 +35,26 @@ export default function AccountSwitcher({
           .eq('is_archived', false)
           .order('created_at', { ascending: true })
 
+        if (cancelled) return
+
+        // Personal accounts other users shared with me (read-only). Must never break the switcher.
+        try {
+          const { data: shareRows } = await supabase
+            .from('account_shares').select('account_id').eq('shared_with_user_id', session.user.id)
+          const sharedIds = (shareRows || []).map(r => r.account_id)
+          if (sharedIds.length > 0) {
+            const { data: sAccs } = await supabase
+              .from('accounts').select('id, name, type, account_size')
+              .in('id', sharedIds).neq('user_id', session.user.id).eq('type', 'personal')
+              .order('created_at', { ascending: true })
+            const { data: owners } = await supabase.rpc('get_share_owners', { p_account_ids: sharedIds })
+            const byAcc = {}
+            ;(owners || []).forEach(o => { byAcc[o.account_id] = o })
+            if (!cancelled) setShared((sAccs || []).map(a => ({ ...a, _ownerName: byAcc[a.id]?.name || byAcc[a.id]?.email || null })))
+          }
+        } catch (sharedErr) {
+          console.error('Could not load shared accounts', sharedErr)
+        }
         if (cancelled) return
 
         if (data) {
@@ -208,6 +229,24 @@ export default function AccountSwitcher({
                           <path d="M2 6l3 3 5-5" stroke="var(--brand)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
                         </svg>
                       )}
+                    </button>
+                  ))}
+                </>
+              )}
+
+              {shared.length > 0 && (
+                <>
+                  <div style={{ height: '0.5px', background: 'var(--border-color)', margin: '4px 0' }} />
+                  <span style={groupLabelStyle}>Shared with me</span>
+                  {shared.map(acc => (
+                    <button
+                      key={acc.id}
+                      title={'Shared by ' + (acc._ownerName || 'a user') + ' (read-only)'}
+                      onClick={() => { setOpen(false); window.location.href = '/dashboard?account=' + acc.id }}
+                      style={optionStyle(false)}
+                    >
+                      <span>{acc.name}</span>
+                      <span style={{ color: 'var(--blue)', fontFamily: 'Inter, sans-serif', fontSize: '10px', marginLeft: '10px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '110px' }}>From {acc._ownerName || 'a user'}</span>
                     </button>
                   ))}
                 </>
