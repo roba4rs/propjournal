@@ -110,9 +110,10 @@ function DateRangePicker({ dateRange, onChange, mobile = false }) {
   })
   const ref = { current: null }
 
-  const rightMonth = new Date(leftMonth.getFullYear(), leftMonth.getMonth() + 1, 1)
+  // The right calendar is always the current month; only the left one moves back in time
   const now = new Date()
-  const canGoNext = rightMonth < new Date(now.getFullYear(), now.getMonth(), 1) // never past the current month
+  const rightMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+  const canGoNext = new Date(leftMonth.getFullYear(), leftMonth.getMonth() + 1, 1) < rightMonth // left stops at last month
 
   function prevMonth() { setLeftMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1)) }
   function nextMonth() { setLeftMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1)) }
@@ -156,9 +157,7 @@ function DateRangePicker({ dateRange, onChange, mobile = false }) {
           }}
         >
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
-            <rect x="1" y="2" width="14" height="13" rx="2" stroke="currentColor" strokeWidth="1.2"/>
-            <path d="M1 6h14" stroke="currentColor" strokeWidth="1.2"/>
-            <path d="M5 1v2M11 1v2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
+            <path d="M2 3h12l-4.6 5.4V13l-2.8-1.6V8.4L2 3z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
           </svg>
           {isActive && <span style={{ position: 'absolute', top: '5px', right: '5px', width: '6px', height: '6px', borderRadius: '50%', background: 'var(--brand)' }} />}
         </button>
@@ -169,7 +168,7 @@ function DateRangePicker({ dateRange, onChange, mobile = false }) {
             <div role="dialog" aria-label="Date range" style={{
               position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 1101,
               background: 'var(--bg-surface)', borderRadius: '16px 16px 0 0', borderTop: '0.5px solid var(--border-color)',
-              maxHeight: '92vh', overflowY: 'auto', boxSizing: 'border-box',
+              maxHeight: '92vh', display: 'flex', flexDirection: 'column', boxSizing: 'border-box',
               padding: '14px 16px calc(16px + env(safe-area-inset-bottom))',
             }}>
               <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: '10px' }}>
@@ -177,18 +176,21 @@ function DateRangePicker({ dateRange, onChange, mobile = false }) {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <span style={{ color: 'var(--text-primary)', fontFamily: 'Inter, sans-serif', fontSize: '15px', fontWeight: '600' }}>Date range</span>
-                <button onClick={() => setOpen(false)} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--text-faint)', fontSize: '24px', lineHeight: 1, cursor: 'pointer', padding: '2px 6px' }}>×</button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  {isActive && <button onClick={reset} style={{ background: 'none', border: 'none', color: 'var(--red)', fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: '500', cursor: 'pointer', padding: '4px' }}>Clear</button>}
+                  <button onClick={() => setOpen(false)} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--text-faint)', fontSize: '24px', lineHeight: 1, cursor: 'pointer', padding: '2px 6px' }}>×</button>
+                </div>
               </div>
               <div style={{ color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontSize: '12px', marginBottom: '14px' }}>
                 {!dateRange.start ? 'Tap a start day, then an end day.' : !dateRange.end ? `From ${dateRange.start} — tap the end day.` : label}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', overflowY: 'auto', flex: 1, minHeight: 0 }}>
                 <CalendarMonth mobile month={leftMonth} dateRange={dateRange} hoverDate={null}
-                  onDayClick={handleDayClick} onHover={() => {}} onPrev={prevMonth} onNext={null} />
+                  onDayClick={handleDayClick} onHover={() => {}} onPrev={prevMonth} onNext={canGoNext ? nextMonth : null} />
                 <CalendarMonth mobile month={rightMonth} dateRange={dateRange} hoverDate={null}
-                  onDayClick={handleDayClick} onHover={() => {}} onPrev={null} onNext={canGoNext ? nextMonth : null} />
+                  onDayClick={handleDayClick} onHover={() => {}} onPrev={null} onNext={null} />
               </div>
-              <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+              <div style={{ display: 'flex', gap: '8px', marginTop: '14px', flexShrink: 0 }}>
                 <button onClick={reset} style={{ flex: 1, background: 'transparent', border: '0.5px solid var(--border-color-2)', borderRadius: '10px', padding: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontSize: '13px', cursor: 'pointer' }}>Show all time</button>
                 <button onClick={() => setOpen(false)} style={{ flex: 1, background: 'var(--brand)', border: 'none', borderRadius: '10px', padding: '11px', color: '#000', fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Done</button>
               </div>
@@ -240,12 +242,12 @@ function DateRangePicker({ dateRange, onChange, mobile = false }) {
             <CalendarMonth
               month={leftMonth} dateRange={dateRange} hoverDate={hoverDate}
               onDayClick={handleDayClick} onHover={setHoverDate}
-              onPrev={prevMonth} onNext={null}
+              onPrev={prevMonth} onNext={canGoNext ? nextMonth : null}
             />
             <CalendarMonth
               month={rightMonth} dateRange={dateRange} hoverDate={hoverDate}
               onDayClick={handleDayClick} onHover={setHoverDate}
-              onPrev={null} onNext={canGoNext ? nextMonth : null}
+              onPrev={null} onNext={null}
             />
           </div>
         </>
@@ -932,8 +934,8 @@ export default function Dashboard() {
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
               {stats.tradeCount} trades · {stats.dayCount} days
               {dateRange.start && (
-                <button onClick={() => setDateRange({ start: null, end: null })} aria-label="Clear date range" style={{ marginLeft: '8px', background: 'var(--green-bg)', border: '0.5px solid var(--brand)', color: 'var(--brand)', borderRadius: '20px', padding: '1px 8px', fontFamily: 'Inter, sans-serif', fontSize: '10px', cursor: 'pointer' }}>
-                  {dateRange.start}{dateRange.end ? ' → ' + dateRange.end : ' → …'} ×
+                <button onClick={() => setDateRange({ start: null, end: null })} aria-label="Clear date range" style={{ marginTop: '8px', display: 'flex', width: 'fit-content', alignItems: 'center', gap: '6px', background: 'var(--green-bg)', border: '0.5px solid var(--brand)', color: 'var(--brand)', borderRadius: '20px', padding: '4px 10px', fontFamily: 'Inter, sans-serif', fontSize: '11px', cursor: 'pointer' }}>
+                  Filtered: {dateRange.start}{dateRange.end ? ' → ' + dateRange.end : ' → …'} · Clear ×
                 </button>
               )}
             </div>
