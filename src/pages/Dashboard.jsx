@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useState, useEffect, useRef } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Plus } from 'lucide-react'
@@ -99,16 +100,19 @@ function sessionLabel(s) {
 }
 
 // ─── Date Range Picker ───────────────────────────────────────────────────────
-function DateRangePicker({ dateRange, onChange }) {
+function DateRangePicker({ dateRange, onChange, mobile = false }) {
   const [open, setOpen] = useState(false)
   const [hoverDate, setHoverDate] = useState(null)
   const [selecting, setSelecting] = useState(null) // 'start' | 'end'
+  // Shows last month + this month (the one just gone and the current one)
   const [leftMonth, setLeftMonth] = useState(() => {
-    const d = new Date(); d.setDate(1); return d
+    const d = new Date(); return new Date(d.getFullYear(), d.getMonth() - 1, 1)
   })
   const ref = { current: null }
 
   const rightMonth = new Date(leftMonth.getFullYear(), leftMonth.getMonth() + 1, 1)
+  const now = new Date()
+  const canGoNext = rightMonth < new Date(now.getFullYear(), now.getMonth(), 1) // never past the current month
 
   function prevMonth() { setLeftMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1)) }
   function nextMonth() { setLeftMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1)) }
@@ -135,6 +139,66 @@ function DateRangePicker({ dateRange, onChange }) {
     : dateRange.start ? `${dateRange.start} → …` : 'Date range'
 
   const isActive = dateRange.start || dateRange.end
+
+  if (mobile) {
+    return (
+      <>
+        <button
+          aria-label="Filter by date range"
+          onClick={() => { setOpen(true); setSelecting('start') }}
+          style={{
+            position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            width: '34px', height: '34px', flexShrink: 0,
+            background: isActive ? 'var(--green-bg)' : 'var(--bg-surface)',
+            border: `0.5px solid ${isActive ? 'var(--brand)' : 'var(--border-color)'}`,
+            borderRadius: '10px', cursor: 'pointer',
+            color: isActive ? 'var(--brand)' : 'var(--text-muted)', padding: 0,
+          }}
+        >
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+            <rect x="1" y="2" width="14" height="13" rx="2" stroke="currentColor" strokeWidth="1.2"/>
+            <path d="M1 6h14" stroke="currentColor" strokeWidth="1.2"/>
+            <path d="M5 1v2M11 1v2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
+          </svg>
+          {isActive && <span style={{ position: 'absolute', top: '5px', right: '5px', width: '6px', height: '6px', borderRadius: '50%', background: 'var(--brand)' }} />}
+        </button>
+
+        {open && createPortal(
+          <>
+            <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1100 }} />
+            <div role="dialog" aria-label="Date range" style={{
+              position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 1101,
+              background: 'var(--bg-surface)', borderRadius: '16px 16px 0 0', borderTop: '0.5px solid var(--border-color)',
+              maxHeight: '92vh', overflowY: 'auto', boxSizing: 'border-box',
+              padding: '14px 16px calc(16px + env(safe-area-inset-bottom))',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: '10px' }}>
+                <div style={{ width: '32px', height: '3px', background: 'var(--text-faint-2)', borderRadius: '2px' }} />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <span style={{ color: 'var(--text-primary)', fontFamily: 'Inter, sans-serif', fontSize: '15px', fontWeight: '600' }}>Date range</span>
+                <button onClick={() => setOpen(false)} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--text-faint)', fontSize: '24px', lineHeight: 1, cursor: 'pointer', padding: '2px 6px' }}>×</button>
+              </div>
+              <div style={{ color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontSize: '12px', marginBottom: '14px' }}>
+                {!dateRange.start ? 'Tap a start day, then an end day.' : !dateRange.end ? `From ${dateRange.start} — tap the end day.` : label}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                <CalendarMonth mobile month={leftMonth} dateRange={dateRange} hoverDate={null}
+                  onDayClick={handleDayClick} onHover={() => {}} onPrev={prevMonth} onNext={null} />
+                <CalendarMonth mobile month={rightMonth} dateRange={dateRange} hoverDate={null}
+                  onDayClick={handleDayClick} onHover={() => {}} onPrev={null} onNext={canGoNext ? nextMonth : null} />
+              </div>
+              <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+                <button onClick={reset} style={{ flex: 1, background: 'transparent', border: '0.5px solid var(--border-color-2)', borderRadius: '10px', padding: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontSize: '13px', cursor: 'pointer' }}>Show all time</button>
+                <button onClick={() => setOpen(false)} style={{ flex: 1, background: 'var(--brand)', border: 'none', borderRadius: '10px', padding: '11px', color: '#000', fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Done</button>
+              </div>
+            </div>
+          </>,
+          document.body
+        )}
+      </>
+    )
+  }
 
   return (
     <div style={{ position: 'relative' }} ref={r => ref.current = r}>
@@ -181,7 +245,7 @@ function DateRangePicker({ dateRange, onChange }) {
             <CalendarMonth
               month={rightMonth} dateRange={dateRange} hoverDate={hoverDate}
               onDayClick={handleDayClick} onHover={setHoverDate}
-              onPrev={null} onNext={nextMonth}
+              onPrev={null} onNext={canGoNext ? nextMonth : null}
             />
           </div>
         </>
@@ -190,7 +254,7 @@ function DateRangePicker({ dateRange, onChange }) {
   )
 }
 
-function CalendarMonth({ month, dateRange, hoverDate, onDayClick, onHover, onPrev, onNext }) {
+function CalendarMonth({ month, dateRange, hoverDate, onDayClick, onHover, onPrev, onNext, mobile = false }) {
   const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
   const year = month.getFullYear()
   const mon = month.getMonth()
@@ -215,10 +279,10 @@ function CalendarMonth({ month, dateRange, hoverDate, onDayClick, onHover, onPre
   for (let d = 1; d <= daysInMonth; d++) cells.push(d)
 
   return (
-    <div style={{ width: '196px' }}>
+    <div style={{ width: mobile ? '100%' : '196px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
         <button onClick={onPrev} disabled={!onPrev} style={{ background: 'none', border: 'none', color: onPrev ? 'var(--text-muted)' : 'transparent', cursor: onPrev ? 'pointer' : 'default', fontSize: '16px', padding: '2px 6px' }}>‹</button>
-        <span style={{ fontFamily: 'DM Sans, sans-serif', fontSize: '12px', fontWeight: '600', color: 'var(--text-primary)' }}>{monthLabel}</span>
+        <span style={{ fontFamily: 'DM Sans, sans-serif', fontSize: mobile ? '14px' : '12px', fontWeight: '600', color: 'var(--text-primary)' }}>{monthLabel}</span>
         <button onClick={onNext} disabled={!onNext} style={{ background: 'none', border: 'none', color: onNext ? 'var(--text-muted)' : 'transparent', cursor: onNext ? 'pointer' : 'default', fontSize: '16px', padding: '2px 6px' }}>›</button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px' }}>
@@ -239,7 +303,7 @@ function CalendarMonth({ month, dateRange, hoverDate, onDayClick, onHover, onPre
               onMouseEnter={() => onHover(str)}
               onMouseLeave={() => onHover(null)}
               style={{
-                textAlign: 'center', fontSize: '11px', padding: '5px 2px', borderRadius: '6px',
+                textAlign: 'center', fontSize: mobile ? '13px' : '11px', padding: mobile ? '10px 2px' : '5px 2px', borderRadius: '6px',
                 cursor: 'pointer', fontFamily: 'DM Mono, monospace',
                 background: isSelected ? 'var(--brand)' : isIn ? 'var(--green-bg)' : 'transparent',
                 color: isSelected ? '#000' : isIn ? 'var(--brand)' : 'var(--text-primary)',
@@ -811,13 +875,16 @@ export default function Dashboard() {
 
   // ─── MOBILE LAYOUT ───────────────────────────────────────────────────────────
   if (isMobile) {
-    const stats = computeStats(trades)
+    const rangeTrades = trades.filter(t => (!dateRange.start || t.date >= dateRange.start) && (!dateRange.end || t.date <= dateRange.end))
+    const stats = computeStats(rangeTrades)
 
     return (
       <div style={{ background: 'var(--bg-page)', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <Sidebar
           mobileTopBarRight={
-            readOnly ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <DateRangePicker mobile dateRange={dateRange} onChange={setDateRange} />
+            {readOnly ? (
               <SharedViewBadge account={sharedAccount} compact onBack={() => navigate(sharedAccount.type === 'personal' ? '/settings?section=personal-accounts' : '/challenges')} />
             ) : (
             <AccountSwitcher
@@ -831,7 +898,8 @@ export default function Dashboard() {
               }}
               defaultAccountId={defaultAccountId}
             />
-            )
+            )}
+            </div>
           }
         />
         <main style={{ flex: 1, display: 'flex', flexDirection: 'column', paddingTop: '52px', paddingBottom: 'calc(60px + env(safe-area-inset-bottom))' }}>
@@ -863,29 +931,34 @@ export default function Dashboard() {
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
               {stats.tradeCount} trades · {stats.dayCount} days
+              {dateRange.start && (
+                <button onClick={() => setDateRange({ start: null, end: null })} aria-label="Clear date range" style={{ marginLeft: '8px', background: 'var(--green-bg)', border: '0.5px solid var(--brand)', color: 'var(--brand)', borderRadius: '20px', padding: '1px 8px', fontFamily: 'Inter, sans-serif', fontSize: '10px', cursor: 'pointer' }}>
+                  {dateRange.start}{dateRange.end ? ' → ' + dateRange.end : ' → …'} ×
+                </button>
+              )}
             </div>
           </div>
 
           <div style={{ margin: '10px 14px 0' }}>
-            <ChallengeCard account={viewAccount} trades={trades} loading={loading} mobile />
+            <ChallengeCard account={viewAccount} trades={rangeTrades} loading={loading} mobile />
           </div>
           <div style={{ margin: '8px 14px 0', background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)', borderRadius: '10px' }}>
-            <PnLChart trades={trades} account={viewAccount} noMargin mobile />
+            <PnLChart trades={rangeTrades} account={viewAccount} noMargin mobile />
           </div>
           <div style={{ margin: '8px 14px 0', background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)', borderRadius: '10px' }}>
-            <DailyBarChart trades={trades} mobile />
+            <DailyBarChart trades={rangeTrades} mobile />
           </div>
           <div style={{ margin: '8px 14px 0', background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)', borderRadius: '10px' }}>
-            <WinLossDonut trades={trades} mobile />
+            <WinLossDonut trades={rangeTrades} mobile />
           </div>
           <div style={{ margin: '8px 14px 0', background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)', borderRadius: '10px' }}>
-            <StreakCard trades={trades} mobile />
+            <StreakCard trades={rangeTrades} mobile />
           </div>
           <div style={{ margin: '8px 14px 0', background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)', borderRadius: '10px' }}>
-            <CalendarPnL trades={trades} account={viewAccount} mobile onDayClick={date => openDay(trades, date)} />
+            <CalendarPnL trades={rangeTrades} account={viewAccount} mobile onDayClick={date => openDay(rangeTrades, date)} />
           </div>
           <div style={{ margin: '8px 14px 16px', background: 'var(--bg-surface)', border: '0.5px solid var(--border-color)', borderRadius: '10px' }}>
-            <RecentTrades trades={trades} loading={loading} mobile onTradeClick={openSingle} />
+            <RecentTrades trades={rangeTrades} loading={loading} mobile onTradeClick={openSingle} />
           </div>
         </main>
 
